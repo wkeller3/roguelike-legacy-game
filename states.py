@@ -42,6 +42,13 @@ class BaseState:
         """Handle a single user event. Called for each event in the event queue."""
         if event.type == pygame.QUIT:
             self.quit = True
+        if event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_BACKSPACE:
+                self.player.gold += 1000  # Debug: add gold on backspace
+            elif event.key == pygame.K_RSHIFT or event.key == pygame.K_LSHIFT:
+                self.player.health = self.player.max_health  # Debug: heal on shift
+            elif event.key == pygame.K_RETURN:
+                self.player.health = 1  # Debug: set to 1 HP on enter
 
     def update(self, dt):
         pass
@@ -273,6 +280,7 @@ class TownState(GameplayState):
         self.dialogue_box = DialogueBox()
         self.ui_elements = [self.interaction_hint, self.dialogue_box]
         self.nearby_npc = None
+        self.message_timer = 0
 
     def _load_npcs(self):
         """Loads NPC data from the JSON file and populates the town."""
@@ -284,6 +292,42 @@ class TownState(GameplayState):
         for npc_data in town_npcs:
             self.town_room.add_npc(NPC(template_data=npc_data))
 
+    def _set_message(self, text, duration=2.0):
+        """Helper to show temporary messages"""
+        self.interaction_hint.set_text(text)
+        self.interaction_hint.is_visible = True
+        self.message_timer = duration
+
+    def _handle_gift(self):
+        """Handle giving a gift to the nearby NPC"""
+        if not self.player.inventory:
+            self._set_message("You have nothing to give.", 2.0)
+            return
+
+        # For now, give the first item in inventory
+        item = self.player.inventory[0]
+        accepted, delta = self.nearby_npc.give_gift(item)
+        if accepted:
+            self.player.inventory.pop(0)  # Remove the given item
+            self._set_message(
+                f"{self.nearby_npc.name} accepted your gift! Relationship +{delta}", 2.5
+            )
+        else:
+            self._set_message(f"{self.nearby_npc.name} doesn't want that.", 2.0)
+
+    def _handle_proposal(self):
+        """Handle proposing marriage to the nearby NPC"""
+        if not self.nearby_npc.can_receive_proposal():
+            self._set_message(f"{self.nearby_npc.name} is not ready for marriage.", 2.0)
+            return
+
+        if self.nearby_npc.accept_proposal(self.player):
+            self.player.spouse = {"name": self.nearby_npc.name}
+            self._set_message(f"{self.nearby_npc.name} accepted your proposal!", 3.0)
+            # Optional: Trigger wedding scene or celebration
+        else:
+            self._set_message("Your proposal was rejected.", 2.0)
+
     def handle_events(self, event):
         super().handle_events(event)
         if self.dialogue_box.is_active:
@@ -293,14 +337,18 @@ class TownState(GameplayState):
         if event.type == pygame.KEYDOWN:
             if event.key == pygame.K_ESCAPE:
                 self.game.push_state("PAUSE")
-            if event.key == pygame.K_e:
+            elif event.key == pygame.K_e:
                 if self.nearby_npc:
                     if self.nearby_npc.npc_type == "vendor":
                         self.game.push_state("SHOP", vendor=self.nearby_npc)
                     else:  # Default to dialogue
                         self.dialogue_box.start_dialogue(self.nearby_npc)
-            if event.key == pygame.K_c:
+            elif event.key == pygame.K_c:
                 self.game.push_state("CHAR_SHEET")
+            elif event.key == pygame.K_g and self.nearby_npc:
+                self._handle_gift()
+            elif event.key == pygame.K_p and self.nearby_npc:
+                self._handle_proposal()
 
     def update(self, dt):
         # --- Pause player movement and exits during dialogue ---
@@ -331,11 +379,21 @@ class TownState(GameplayState):
                 self.nearby_npc = npc
                 break  # Found the closest one, no need to check others
 
-        if self.nearby_npc:
-            self.interaction_hint.set_text(f"[E] Talk to {self.nearby_npc.name}")
+        if self.nearby_npc and self.message_timer <= 0:
+            actions = []
+            actions.append(f"[E] Talk to {self.nearby_npc.name}")
+            if self.player.inventory:
+                actions.append("(G)ive gift")
+            if not self.player.spouse and not self.nearby_npc.spouse:
+                actions.append("(P)ropose")
+            if actions:
+                self.interaction_hint.set_text(
+                    f"Near {self.nearby_npc.name}: " + " ".join(actions)
+                )
             self.interaction_hint.is_visible = True
         else:
-            self.interaction_hint.is_visible = False
+            if self.message_timer <= 0:
+                self.interaction_hint.is_visible = False
 
         exit_direction = None
         if self.player.rect.top <= 0:
@@ -352,6 +410,13 @@ class TownState(GameplayState):
             self.context.overworld_entry_direction = exit_direction
             self.done = True
             self.next_state = "OVERWORLD"
+
+        # Update message timer
+        if hasattr(self, "message_timer"):
+            if self.message_timer > 0:
+                self.message_timer -= dt
+                if self.message_timer <= 0:
+                    self.interaction_hint.is_visible = False
 
     def draw(self, screen):
         screen.fill(C.ROOM_COLOR)
@@ -750,6 +815,35 @@ class GameOverState(GameplayState):
         super().__init__(game)
         self.font_title = pygame.font.Font(None, C.FONT_SIZE_TITLE)
         self.font_text = pygame.font.Font(None, C.FONT_SIZE_TEXT)
+        # Check if player was married
+        if self.player.spouse:
+            # Create a temporary town state to access NPCs
+            town_state = TownState(game)
+            spouse_npc = None
+
+            # Find the spouse NPC from town NPCs
+            for npc in town_state.town_room.npcs:
+                if npc.name == self.player.spouse["name"]:
+                    spouse_npc = npc
+                    break
+
+            if spouse_npc:
+                # Create child hero
+                child_name = f"{self.player.first_name} Jr."
+                child = Hero.from_parents(
+                    self.player,
+                    spouse_npc,
+                    first_name=child_name,
+                    family_name=self.player.family_name,
+                    spawn_x=400,
+                    spawn_y=300,
+                    gene_templates=GENE_TEMPLATES,
+                )
+                # Continue as child
+                self.game.context.add_child_and_continue(child)
+                self.next_state = "TOWN"
+                self.done = True
+                return
 
     def handle_events(self, event):
         super().handle_events(event)

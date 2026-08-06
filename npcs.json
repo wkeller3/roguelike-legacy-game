@@ -32,6 +32,28 @@
             "pos": [150, 200],
             "npc_type": "vendor",
             "vendor_id": "blacksmith_starter_wares"
+        },
+        {
+            "name": "Emma",
+            "pos": [150, 400],
+            "sprite": "assets/villager.png",
+            "npc_type": "villager",
+            "starting_relationship": 90,
+            "dialogue_nodes": {
+                "start": {
+                    "text": "Hello! Nice to meet you.",
+                    "choices": [
+                        {"text": "Hello!", "target": "chat"},
+                        {"text": "Goodbye", "target": null}
+                    ]
+                },
+                "chat": {
+                    "text": "It's a lovely day in the village.",
+                    "choices": [
+                        {"text": "Indeed it is.", "target": null}
+                    ]
+                }
+            }
         }
     ]
 }

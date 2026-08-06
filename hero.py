@@ -7,6 +7,7 @@ from entity import BaseEntity
 from factories import ITEM_TEMPLATES, GENE_TEMPLATES
 from gene import StatGene, TraitGene
 import copy
+import random
 
 
 # Make the Hero class a Pygame Sprite for 2D game object functionality.
@@ -39,6 +40,7 @@ class Hero(BaseEntity):
         # --- Game Data (Same as before) ---
         self.first_name = first_name
         self.family_name = family_name
+        self.spouse = None
 
         # --- Start with base stats instead of randomizing ---
         # We will set these manually after creation
@@ -49,41 +51,48 @@ class Hero(BaseEntity):
         # possible_traits = ["Brave", "Cautious", "Avaricious", "Kind", "Clever"]
         self.experience = 0
 
-    # def get_stat(self, stat_id):
-    #     """Safely gets a stat value from the genome."""
-    #     gene = self.genome.get(stat_id)
-    #     return gene.value if isinstance(gene, StatGene) else 0
+    @classmethod
+    def from_parents(
+        cls,
+        parent_a,
+        parent_b,
+        first_name,
+        family_name,
+        spawn_x,
+        spawn_y,
+        gene_templates,
+    ):
+        """
+        Create a new Hero representing a child of two parent Hero/NPC genomes.
+        parent_* .genome are expected to be dicts of gene_id -> Gene instances.
+        """
+        from gene import breed_genomes
 
-    # def has_trait(self, trait_id):
-    #     """Checks if a specific trait exists in the genome."""
-    #     return trait_id in self.genome
+        child = cls(
+            first_name=first_name, family_name=family_name, pos_x=spawn_x, pos_y=spawn_y
+        )
 
-    # def get_stat_genes(self):
-    #     """Returns a sorted list of all StatGene objects in the genome."""
-    #     genes = [g for g in self.genome.values() if isinstance(g, StatGene)]
-    #     return sorted(genes, key=lambda g: g.name)
+        # Breed genome
+        child.genome = breed_genomes(parent_a.genome, parent_b.genome, gene_templates)
 
-    # def get_trait_genes(self):
-    #     """Returns a sorted list of all TraitGene objects in the genome."""
-    #     genes = [g for g in self.genome.values() if isinstance(g, TraitGene)]
-    #     return sorted(genes, key=lambda g: g.name)
+        # Derive basic stats from genome (for compatibility with older code that uses get_stat)
+        # for example set health proportional to Strength + some baseline
+        str_val = (
+            child.genome.get("strength").value if "strength" in child.genome else 1
+        )
+        child.max_health = 60 + str_val * 5
+        child.health = child.max_health
 
-    # def move(self, dx, dy, screen_width, screen_height):
-    #     """
-    #     Moves the hero by a given amount (dx, dy) and keeps them on screen.
-    #     """
-    #     self.rect.x += dx
-    #     self.rect.y += dy
+        # Give basic starter inventory: optionally inherit heirloom from parents
+        child.inventory = []
+        child.equipped_weapon = ITEM_TEMPLATES["fists"]  # Always start with fists
+        # inherit equipped weapon chance
+        if getattr(parent_a, "equipped_weapon", None) and random.random() < 0.25:
+            child.inventory.append(parent_a.equipped_weapon)
+        elif getattr(parent_b, "equipped_weapon", None) and random.random() < 0.15:
+            child.inventory.append(parent_b.equipped_weapon)
 
-    #     # Boundary checking to prevent the hero from leaving the screen
-    #     if self.rect.left < 0:
-    #         self.rect.left = 0
-    #     if self.rect.right > screen_width:
-    #         self.rect.right = screen_width
-    #     if self.rect.top < 0:
-    #         self.rect.top = 0
-    #     if self.rect.bottom > screen_height:
-    #         self.rect.bottom = screen_height
+        return child
 
     def to_dict(self, current_room_coords=None):
         """Converts the hero's state to a dictionary for saving."""
@@ -95,6 +104,14 @@ class Hero(BaseEntity):
             ),
             None,
         )
+        genome_ser = {}
+        for gid, gene in self.genome.items():
+            if isinstance(gene, StatGene):
+                genome_ser[gid] = gene.value
+            elif isinstance(gene, TraitGene):
+                genome_ser[gid] = {"trait": True}
+            else:
+                genome_ser[gid] = getattr(gene, "value", None)
         return {
             "first_name": self.first_name,
             "family_name": self.family_name,
@@ -102,15 +119,13 @@ class Hero(BaseEntity):
             "gold": self.gold,
             "experience": self.experience,
             "inventory": [item.item_id for item in self.inventory],
-            "genome": {
-                gene_id: gene.value if isinstance(gene, StatGene) else True
-                for gene_id, gene in self.genome.items()
-            },
+            "genome": genome_ser,
             "equipped_weapon_id": weapon_id,
             "position": {
                 "pos_in_room": self.rect.center,
                 "room_coords": current_room_coords,
             },
+            "spouse": self.spouse,
         }
 
     @classmethod
@@ -132,14 +147,17 @@ class Hero(BaseEntity):
                 player.inventory.append(ITEM_TEMPLATES[item_id])
         player.genome = {}
         if "genome" in data:
-            for gene_id, value in data["genome"].items():
-                template_gene = GENE_TEMPLATES[gene_id]
-                new_gene = copy.deepcopy(
-                    template_gene
-                )  # Use deepcopy to avoid modifying the template
-                if isinstance(new_gene, StatGene):
-                    new_gene.value = value
-                player.genome[gene_id] = new_gene
+            for gid, val in data.get("genome", {}).items():
+                tmpl = GENE_TEMPLATES.get(gid)
+                if tmpl and isinstance(tmpl, StatGene):
+                    player.genome[gid] = StatGene(
+                        gid, tmpl.name, "stat", int(val), tmpl.min_value, tmpl.max_value
+                    )
+                elif tmpl and isinstance(tmpl, TraitGene) and isinstance(val, dict):
+                    player.genome[gid] = TraitGene(
+                        gid, tmpl.name, "trait", tmpl.description, tmpl.effects
+                    )
         if data["equipped_weapon_id"]:
             player.equipped_weapon = ITEM_TEMPLATES[data["equipped_weapon_id"]]
+        player.spouse = data.get("spouse", None)
         return player
