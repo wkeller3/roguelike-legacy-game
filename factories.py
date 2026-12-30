@@ -73,7 +73,7 @@ for gene_id, gene_data in GENE_TEMPLATES_DATA.items():
         )
 
 
-def create_enemy(enemy_name, x, y):
+def create_enemy(enemy_name, x, y, depth=1):
     """
     Creates an instance of an enemy using a template from the loaded data.
 
@@ -81,6 +81,7 @@ def create_enemy(enemy_name, x, y):
         enemy_name (str): The key for the enemy in the ENEMY_TEMPLATES dict (e.g., "goblin").
         x (int): The x-coordinate to spawn the enemy at.
         y (int): The y-coordinate to spawn the enemy at.
+        depth (int): How deep the dungeon is, from 1. Deeper enemies are tougher.
 
     Returns:
         Enemy: An instance of the Enemy class, configured with the template data.
@@ -90,7 +91,7 @@ def create_enemy(enemy_name, x, y):
     template = ENEMY_TEMPLATES[enemy_name]
     weapon_id = template["weapon"]
     weapon = ITEM_TEMPLATES[weapon_id]
-    enemy = Enemy(x, y, template, weapon)
+    enemy = Enemy(x, y, template, weapon, depth)
     enemy.type_id = enemy_name
     return enemy
 

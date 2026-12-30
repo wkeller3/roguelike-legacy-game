@@ -13,7 +13,8 @@
 | `ui_elements.py` | Drawn widgets: buttons, dialogue, character sheet, shop, menus |
 | `game_context.py` | Data shared between states: player, map, NPCs, family tree. Also the rules for expeditions, births and succession |
 | `gene.py` | Gene classes and `breed_genomes` |
-| `combat.py` | `resolve_attack`: hit, damage, crit |
+| `combat.py` | `attack_odds` (shown to the player) and `resolve_attack` (rolls them); which moves counter what |
+| `combat_ui.py` | Combat screen, including the effect of every move |
 | `enemy_actions.py` | What each enemy trick does, and its label on screen |
 | `entity.py`, `hero.py`, `enemy.py`, `npc.py` | Characters. `NPC` does not inherit from `BaseEntity` |
 | `gamemap.py`, `room.py`, `map_view.py` | Dungeon layout, room contents, map overlay |

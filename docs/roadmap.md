@@ -23,10 +23,13 @@ Finished. Regression tests are in `tests/test_phase1.py`.
 - [x] Stamina and fleeing
 - [x] One Warden and one Seal as a stand-in ending
 - [x] A trick for every enemy, and a weapon for every stat, so an heir's genes change how they fight
+- [x] First playtest fixes (William): show what every move does, counters that pay off, potions and weapon swaps in fights, 3 Seals instead of 1
 
 Content is now frozen until the gate passes.
 
-Balance check: a simple simulated player survived the first expedition about 82% of the time and won 33% of 200 sagas. Real players will differ.
+First playtest: combat was unclear and not much fun, and the game was won easily in generation 2.
+
+Balance check with a simulated player that uses counters, 80 sagas each: a patient one won 28%, always in generation 7; one that rushes every boss won 1%.
 
 **Gate:** watch 5 people play without helping them. Move on if at least 3:
 - hesitate or talk aloud at the heir screen,

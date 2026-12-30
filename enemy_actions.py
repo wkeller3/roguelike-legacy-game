@@ -12,7 +12,28 @@ LABELS = {
     "guard": "Guard",
     "regrow": "Regrow",
     "guilt_trip": "Guilt trip",
+    "reeling": "Reeling",
 }
+
+
+def describe(enemy, hit_chance):
+    """Says plainly what the enemy's next move will do, and its answer."""
+    rules = TUNING["enemy_actions"]
+    regrown = int(enemy.max_health * rules["regrow_share"])
+    return {
+        "normal": f"{enemy.next_damage} damage, {hit_chance}% to hit.",
+        "wind_up": "Prepares a huge bite for the turn after. "
+        "Power Attack interrupts it.",
+        "vicious_bite": f"{enemy.next_damage} damage, {hit_chance}% to hit. "
+        "Defend to counter it.",
+        "pickpocket": f"Steals up to {rules['pickpocket_gold'][1]} gold. "
+        "Defend to counter it.",
+        "guard": "Next turn, only a Power Attack will get through.",
+        "regrow": f"Heals {regrown} health. Power Attack interrupts it.",
+        "guilt_trip": f"Drains {rules['guilt_trip_stamina']} stamina. "
+        "Defend to counter it.",
+        "reeling": "Interrupted! It does nothing this turn.",
+    }[enemy.next_action]
 
 
 def _wind_up(combat, enemy, rules):
@@ -48,7 +69,12 @@ def _guilt_trip(combat, enemy, rules):
     return "'You never visit my grave.' You lose stamina."
 
 
+def _reeling(combat, enemy, rules):
+    return f"The {enemy.name} reels, and does nothing."
+
+
 _ACTIONS = {
+    "reeling": _reeling,
     "wind_up": _wind_up,
     "guard": _guard,
     "regrow": _regrow,

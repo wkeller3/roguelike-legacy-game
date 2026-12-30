@@ -9,8 +9,14 @@ from gene import StatGene
 from hero import Hero
 from item import Consumable, Weapon
 from gamemap import GameMap
-from combat import resolve_attack
-from enemy_actions import LABELS, perform_special
+from combat import (
+    COUNTERED_BY_DEFENDING,
+    INTERRUPTED_BY_POWER,
+    damage_after_defending,
+    resolve_attack,
+)
+from combat_ui import draw_combat
+from enemy_actions import perform_special
 from legacy_ui import draw_person_card
 from map_view import draw_map
 from room import Room
@@ -271,6 +277,7 @@ class GameplayState(BaseState):
         limit = TUNING["expedition"]["max_expeditions"]
         lines = [
             f"Generation {self.context.generation}/{TUNING['saga']['generations']}",
+            f"Seals {self.context.seals}/{TUNING['saga']['seals']}",
             f"Expeditions {self.player.expeditions}/{limit}",
             f"Children {len(self.player.children)}",
         ]
@@ -540,6 +547,7 @@ class OverworldState(GameplayState):
                         screen_width=C.INTERNAL_WIDTH,
                         screen_height=C.INTERNAL_HEIGHT,
                         entry_direction=entry_direction,
+                        depth=self.context.depth,
                     )
                     self.context.game_map = new_dungeon_map
                 # Step 3: Store the entry direction for the next state to use
@@ -602,6 +610,14 @@ class ExploringState(GameplayState):
             )
 
         self.player.rect.center = max(spots, key=nearest_enemy)
+
+    def _boss_notice(self):
+        if self.context.depth < TUNING["saga"]["seals"]:
+            return "The Warden, guarding a Seal. It seems busy. Run?"
+        if self.context.family_tree:
+            ancestor = self.context.family_tree[-1]["first_name"]
+            return f"The Curse. It is wearing {ancestor}. It doesn't fit."
+        return "The Curse. It had expected to meet your grandchildren."
 
     def _at_edge(self):
         rect = self.player.rect
@@ -696,7 +712,7 @@ class ExploringState(GameplayState):
             self.current_room.add_player(self.player)
             self.game_map.explored_rooms.add(self.game_map.current_room_coords)
             if any(enemy.is_boss for enemy in self.current_room.enemies):
-                self.context.set_notice("The Warden of the curse. It seems busy. Run?")
+                self.context.set_notice(self._boss_notice())
 
         collided_enemies = pygame.sprite.spritecollide(
             self.player, self.current_room.enemies, False
@@ -720,9 +736,10 @@ class CombatState(GameplayState):
         self.current_room = self.game_map.get_current_room()
         self.active_enemy = self.context.active_enemy
         self.font_log = pygame.font.Font(None, C.FONT_SIZE_LOG)
+        self.font_menu = pygame.font.Font(None, C.FONT_SIZE_TEXT)
+        self.font_title = pygame.font.Font(None, C.FONT_SIZE_TITLE)
         self.combat_log = [f"You encounter {with_article(self.active_enemy.name)}!"]
         self.active_enemy.plan_combat()
-        self.active_enemy.is_guarding = False
         self.player.is_defending = False
         self.stamina = self.player.max_stamina
         self.current_turn = "PLAYER"
@@ -733,48 +750,110 @@ class CombatState(GameplayState):
     def handle_events(self, event):
         super().handle_events(event)
         if self.phase == "VICTORY":
-            if event.type == pygame.KEYDOWN:
-                self.done = True
-                won = self.context.saga_won
-                self.next_state = "SAGA_END" if won else "EXPLORING"
+            # Not any key: mashing attack would skip the results
+            if event.type == pygame.KEYDOWN and event.key in (
+                pygame.K_SPACE,
+                pygame.K_RETURN,
+            ):
+                self._leave_victory()
         elif self.phase == "ACTIVE" and self.current_turn == "PLAYER":
-            player_action = None
             if event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_1:
-                    player_action = resolve_attack(
-                        self.player, self.active_enemy, "normal"
-                    )
-                elif event.key == pygame.K_2:
-                    cost = self.player.power_attack_cost
-                    if self.stamina < cost:
-                        self.combat_log.append("Too winded for heroics.")
-                        return
-                    self.stamina -= cost
-                    player_action = resolve_attack(
-                        self.player, self.active_enemy, "power"
-                    )
-                elif event.key == pygame.K_3:
-                    self.player.is_defending = True
-                    self._gain_stamina(1)
-                    self.combat_log.append(
-                        f"{self.player.first_name} takes a defensive stance."
-                    )
-                    self.current_turn = "ENEMY"
-                elif event.key == pygame.K_4:
-                    self._flee()
-            if player_action:
-                damage_dealt = player_action["damage"]
-                if self.active_enemy.is_guarding and event.key != pygame.K_2:
-                    block = TUNING["enemy_actions"]["guard_block"]
-                    damage_dealt = round(damage_dealt * (1 - block))
-                    player_action["message"] += f" (Guarded: only {damage_dealt})"
-                self.combat_log.append(player_action["message"])
-                self.active_enemy.health = max(
-                    0, self.active_enemy.health - damage_dealt
-                )
-                life_steal = self.player.trait_effect("life_steal")
-                self._heal(int(damage_dealt * life_steal))
-                self.current_turn = "ENEMY"
+                moves = {
+                    pygame.K_1: lambda: self._attack("normal"),
+                    pygame.K_2: self._power_attack,
+                    pygame.K_3: self._defend,
+                    pygame.K_4: self._drink_potion,
+                    pygame.K_5: self._swap_weapon,
+                    pygame.K_6: self._flee,
+                }
+                if event.key in moves:
+                    moves[event.key]()
+
+    def _attack(self, kind):
+        enemy = self.active_enemy
+        result = resolve_attack(self.player, enemy, kind)
+        self.combat_log.append(result["message"])
+        damage = result["damage"]
+        enemy.health = max(0, enemy.health - damage)
+        enemy.off_balance = False
+        self._heal(int(damage * self.player.trait_effect("life_steal")))
+        landed = result["type"] != "miss"
+        if kind == "power" and landed and enemy.next_action in INTERRUPTED_BY_POWER:
+            enemy.interrupt()
+            self.combat_log.append(f"You interrupt the {enemy.name}!")
+        self.current_turn = "ENEMY"
+
+    def _power_attack(self):
+        cost = self.player.power_attack_cost
+        if self.stamina < cost:
+            self.combat_log.append("Too winded for heroics.")
+            return
+        self.stamina -= cost
+        self._attack("power")
+
+    def _defend(self):
+        self.player.is_defending = True
+        self._gain_stamina(1)
+        self.combat_log.append(f"{self.player.first_name} defends.")
+        self.current_turn = "ENEMY"
+
+    def find_potion(self):
+        """The first healing potion in the bag, or None."""
+        potions = (i for i in self.player.inventory if isinstance(i, Consumable))
+        return next(potions, None)
+
+    def count_potions(self):
+        return sum(isinstance(i, Consumable) for i in self.player.inventory)
+
+    def potion_healing(self, potion):
+        """Health the potion would restore right now."""
+        per_point = TUNING["hero"]["potion_heal_per_intelligence"]
+        missing = self.player.max_health - self.player.health
+        return min(missing, potion.healing_for(self.player, per_point))
+
+    def can_drink(self):
+        potion = self.find_potion()
+        useless = self.player.trait_effect("potions_useless")
+        return bool(potion) and not useless and self.potion_healing(potion) > 0
+
+    def _drink_potion(self):
+        if not self.can_drink():
+            self.combat_log.append("No potion would help right now.")
+            return
+        potion = self.find_potion()
+        healing = self.potion_healing(potion)
+        potion.use(self.player, TUNING["hero"]["potion_heal_per_intelligence"])
+        self.player.inventory.remove(potion)
+        self.combat_log.append(f"You drink a potion: +{healing} health.")
+        self.current_turn = "ENEMY"
+
+    def next_weapon(self):
+        """The next weapon in the bag. Swapping repeatedly cycles through them."""
+        weapons = (i for i in self.player.inventory if isinstance(i, Weapon))
+        return next(weapons, None)
+
+    def _swap_weapon(self):
+        weapon = self.next_weapon()
+        if not weapon or self.stamina < 1:
+            self.combat_log.append("You can't swap weapons right now.")
+            return
+        self.stamina -= 1
+        self.player.equip(self.player.inventory.index(weapon))
+        self.combat_log.append(f"You switch to the {weapon.name}.")
+
+    def _leave_victory(self):
+        self.done = True
+        if self.context.saga_won:
+            self.next_state = "SAGA_END"
+        elif self.active_enemy.is_boss:
+            # Breaking a Seal ends the expedition, with no walk home
+            self.context.exit_to_overworld_from = "Dungeon"
+            self.context.overworld_entry_direction = self.game_map.entry_direction
+            self.context.finish_expedition(broke_seal=True)
+            retire = self.context.must_retire()
+            self.next_state = "HEIR_CHOICE" if retire else "OVERWORLD"
+        else:
+            self.next_state = "EXPLORING"
 
     def _heal(self, amount):
         self.player.health = min(self.player.max_health, self.player.health + amount)
@@ -789,6 +868,7 @@ class CombatState(GameplayState):
             return
         self._take_enemy_turn()
         if self.player.health > 0:
+            self.active_enemy.health = self.active_enemy.max_health
             self.context.fled_combat = True
             self.context.set_notice("A tactical retreat. Very fast. Some screaming.", 3)
             self.done = True
@@ -843,9 +923,12 @@ class CombatState(GameplayState):
                 )
                 self.current_room.is_cleared = True
                 share = TUNING["combat"]["room_clear_heal"]
+                before = self.player.health
                 self._heal(int(self.player.max_health * share))
+                healed = self.player.health - before
+                self.combat_log.append(f"Room cleared: you rest, +{healed} health.")
             if self.active_enemy.is_boss:
-                self.context.saga_won = True
+                self.context.break_seal()
             return
         if self.current_turn == "ENEMY":
             pygame.time.wait(C.COMBAT_ENEMY_TURN_DELAY)
@@ -855,104 +938,33 @@ class CombatState(GameplayState):
 
     def _take_enemy_turn(self):
         """Carries out the action the enemy was showing, then plans another."""
-        action = self.active_enemy.next_action
-        self.active_enemy.is_guarding = False
+        enemy = self.active_enemy
+        action = enemy.next_action
+        enemy.is_guarding = False
         message = perform_special(action, self)
         if message:
             self.combat_log.append(message)
         else:
-            self._resolve_enemy_attack(action)
+            self._resolve_enemy_attack(action, enemy.next_damage)
+        if self.player.is_defending and action in COUNTERED_BY_DEFENDING:
+            enemy.off_balance = True
+            self.combat_log.append(f"Countered! The {enemy.name} is off balance.")
         self.player.is_defending = False
-        self.active_enemy.advance_plan()
+        enemy.advance_plan()
 
-    def _resolve_enemy_attack(self, attack_type):
+    def _resolve_enemy_attack(self, attack_type, damage):
         """Applies an enemy attack to the player, including any defense."""
-        attack_result = resolve_attack(self.active_enemy, self.player, attack_type)
-        damage_taken = attack_result["damage"]
+        result = resolve_attack(self.active_enemy, self.player, attack_type, damage)
+        damage_taken = result["damage"]
+        message = result["message"]
         if self.player.is_defending and damage_taken > 0:
-            base_reduction = self.player.trait_effect(
-                "defend_block", TUNING["combat"]["defend_block"]
-            )
-            damage_taken = round(damage_taken * (1 - base_reduction))
-            attack_result["message"] += f" (Blocked {round(base_reduction * 100)}%!)"
-        self.combat_log.append(attack_result["message"])
+            damage_taken = damage_after_defending(self.player, damage_taken)
+            message += f" You block all but {damage_taken}."
+        self.combat_log.append(message)
         self.player.health = max(0, self.player.health - damage_taken)
 
     def draw(self, screen):
-        # Draw the exploring view first as a background
-        screen.fill(C.ROOM_COLOR)
-        self.current_room.draw(screen)
-        # Draw combat overlay
-        overlay = pygame.Surface((C.INTERNAL_WIDTH, C.INTERNAL_HEIGHT), pygame.SRCALPHA)
-        overlay.fill((0, 0, 0, 180))
-        screen.blit(overlay, (0, 0))
-        # Draw HUD (player and enemy stats)
-        self.draw_hud(screen)
-
-        # We need a font for the VICTORY text
-        font_title = pygame.font.Font(None, C.FONT_SIZE_TITLE)
-
-        # Only show the enemy health if they are still active
-        if self.phase == "ACTIVE":
-            guarding = " (guarding)" if self.active_enemy.is_guarding else ""
-            name_text = self.font_log.render(
-                f"{self.active_enemy.name}{guarding}", True, C.RED
-            )
-            screen.blit(name_text, (C.INTERNAL_WIDTH - 250, 5))
-            enemy_health_text = self.font_text.render(
-                f"Health: {self.active_enemy.health}/{self.active_enemy.max_health}",
-                True,
-                C.RED,
-            )
-            screen.blit(enemy_health_text, (C.INTERNAL_WIDTH - 250, 20))
-            action = self.active_enemy.next_action
-            intent_color = C.WHITE if action == "normal" else C.YELLOW
-            intent_text = self.font_text.render(
-                f"Next: {LABELS[action]}", True, intent_color
-            )
-            screen.blit(intent_text, (C.INTERNAL_WIDTH - 250, 50))
-            if self.player.has_trait("second_sight"):
-                later = LABELS[self.active_enemy.following_action]
-                later_text = self.font_text.render(f"Then: {later}", True, C.GRAY)
-                screen.blit(later_text, (C.INTERNAL_WIDTH - 250, 80))
-
-        # Combat Log (Bottom-Left)
-        log_start_x = 20
-        log_start_y = C.INTERNAL_HEIGHT - 150
-        line_height = 30
-        messages_to_draw = self.combat_log[-4:]
-        for i, message in enumerate(messages_to_draw):
-            y_pos = log_start_y + i * line_height
-            log_text = self.font_log.render(message, True, C.WHITE)
-            screen.blit(log_text, (log_start_x, y_pos))
-
-        # Action Menu (Bottom-Right) - only if combat is active
-        if self.phase == "ACTIVE" and self.current_turn == "PLAYER":
-            menu_x = C.INTERNAL_WIDTH - 250
-            menu_y = C.INTERNAL_HEIGHT - 150
-            actions = [
-                f"Stamina {self.stamina}/{self.player.max_stamina}",
-                "[1] Attack",
-                f"[2] Power Attack ({self.player.power_attack_cost})",
-                "[3] Defend",
-                "[4] Flee",
-            ]
-            for i, action in enumerate(actions):
-                action_text = self.font_text.render(action, True, C.WHITE)
-                screen.blit(action_text, (menu_x, menu_y + i * 30))
-        if self.phase == "VICTORY":
-            victory_text = font_title.render("VICTORY", True, C.GOLD)
-            text_rect = victory_text.get_rect(
-                center=(C.INTERNAL_WIDTH / 2, C.INTERNAL_HEIGHT / 2 - 50)
-            )
-            screen.blit(victory_text, text_rect)
-            continue_text = self.font_text.render(
-                "Press any key to continue...", True, C.WHITE
-            )
-            continue_rect = continue_text.get_rect(
-                center=(C.INTERNAL_WIDTH / 2, C.INTERNAL_HEIGHT / 2 + 10)
-            )
-            screen.blit(continue_text, continue_rect)
+        draw_combat(screen, self, self.font_log, self.font_menu, self.font_title)
 
 
 class CharacterSheetState(GameplayState):
@@ -985,12 +997,7 @@ class CharacterSheetState(GameplayState):
         if 0 <= item_index < len(self.player.inventory):
             item = self.player.inventory[item_index]
             if isinstance(item, Weapon):
-                # Swap with currently equipped weapon
-                if self.player.equipped_weapon:
-                    self.player.inventory.append(self.player.equipped_weapon)
-
-                self.player.equipped_weapon = item
-                self.player.inventory.pop(item_index)
+                self.player.equip(item_index)
 
 
 class PauseState(GameplayState):

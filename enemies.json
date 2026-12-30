@@ -46,7 +46,7 @@
       }
     ],
     "special_actions": {
-      "pickpocket": 0.25
+      "pickpocket": 0.4
     }
   },
   "orc": {
@@ -92,7 +92,7 @@
       }
     ],
     "special_actions": {
-      "wind_up": 0.2
+      "wind_up": 0.4
     }
   },
   "skeleton": {
@@ -127,7 +127,7 @@
     ],
     "weapon": "crude_axe",
     "special_actions": {
-      "guard": 0.3
+      "guard": 0.45
     },
     "item_drops": [
       {
@@ -172,7 +172,7 @@
     ],
     "weapon": "spores",
     "special_actions": {
-      "regrow": 0.25
+      "regrow": 0.4
     },
     "item_drops": [
       {
@@ -213,7 +213,7 @@
     ],
     "weapon": "disappointment",
     "special_actions": {
-      "guilt_trip": 0.3
+      "guilt_trip": 0.4
     },
     "item_drops": [
       {
@@ -235,8 +235,8 @@
       220
     ],
     "health_range": [
-      180,
-      180
+      230,
+      230
     ],
     "stats": {
       "Strength": [
@@ -260,8 +260,48 @@
     "weapon": "crude_axe",
     "item_drops": [],
     "special_actions": {
-      "wind_up": 0.2,
-      "guard": 0.15
+      "wind_up": 0.3,
+      "guard": 0.25
+    }
+  },
+  "curse": {
+    "name": "Curse",
+    "boss": true,
+    "color": [
+      220,
+      60,
+      120
+    ],
+    "health_range": [
+      230,
+      230
+    ],
+    "stats": {
+      "Strength": [
+        12,
+        12
+      ],
+      "Dexterity": [
+        7,
+        7
+      ]
+    },
+    "speed_range": [
+      1.5,
+      1.5
+    ],
+    "sight_radius": 250,
+    "gold_drop_range": [
+      100,
+      100
+    ],
+    "weapon": "crude_axe",
+    "item_drops": [],
+    "special_actions": {
+      "wind_up": 0.25,
+      "guilt_trip": 0.2,
+      "guard": 0.15,
+      "regrow": 0.1
     }
   }
 }

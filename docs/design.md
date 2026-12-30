@@ -65,11 +65,16 @@ A feature that serves none of these is out of scope.
 - Status: prototyped, except Curse-touched (needs blood doors) and the 3-trait limit
 
 ### Combat
+- Principle: **no surprises.** The screen states exactly what each move will do before you choose it, and highlights the move that answers the enemy's.
 - Rules:
-  - Turn-based. **Enemy intent is always shown**, and the player always gets a turn between a wind-up and the blow.
-  - 3 stamina, refills 1 per turn. Attack costs 0. Power Attack costs 2. Defend costs 0, blocks 50%, and restores 1 extra.
-  - Clearing a room heals 20% of max health.
-  - Flee: always works, but the enemy first takes the turn it was showing, so flee during a wind-up. The room stays uncleared.
+  - Turn-based. The enemy shows its next move and its exact damage. Enemies never land critical hits.
+  - 3 stamina, refills 1 per turn. Clearing a room heals 20% of max health.
+  - **Attack:** free.
+  - **Power Attack:** 2 stamina, 1.5x damage, 10% less likely to hit. Breaks guards. If it lands, it **interrupts** a wind-up or regrowth and the enemy loses its turn.
+  - **Defend:** blocks 50% and gains 1 extra stamina. **Counters** a bite, theft or guilt trip: the enemy is off balance, so the next attack cannot miss and does 1.5x damage.
+  - **Potion:** uses the turn.
+  - **Swap weapon:** 1 stamina, keeps the turn. Cycles through the bag.
+  - **Flee:** the enemy takes its shown move first, then recovers fully while you are gone.
 - What each stat does, one job each:
   - Strength: damage and max health
   - Dexterity: hit and dodge chance
@@ -83,11 +88,12 @@ A feature that serves none of these is out of scope.
 | Enemy | Trick | Best answer |
 |---|---|---|
 | Goblin | Picks your pocket | Defend, or kill it to get the gold back |
-| Orc | Winds up a vicious bite | Defend or flee |
+| Orc | Winds up a vicious bite | Power Attack the wind-up, or Defend against the bite |
 | Skeleton | Guards, blocking 75% | Power Attack ignores it |
-| Ambitious Mould | Regrows 20% health | Save stamina and burst it down |
+| Ambitious Mould | Regrows 20% health | Power Attack interrupts it |
 | Disappointed Ancestor | Guilt trip: drains 2 stamina | Defend ("You pretend not to hear") |
 | Warden | Winds up and guards | Everything above |
+| The Curse | All of it, except theft | Everything above |
 
 - Tuning values: `enemies.json` for stats and how often each trick is used; `enemy_actions` in `tuning.json` for its strength.
 - Status: prototyped. The three newest enemies and the Warden are coloured squares
@@ -108,10 +114,10 @@ A feature that serves none of these is out of scope.
 
 ### The dungeon
 - Rules:
-  - 5 depths of 6-8 rooms, new layout every expedition. Each depth ends with a **Warden** guarding a Seal.
+  - Full game: 5 depths of 6-8 rooms, new layout every expedition. The prototype has 3. Each depth ends with a **Warden** guarding a Seal.
   - Broken Seals belong to the family. Later generations can start at any depth already opened.
   - Each depth has one camp (heal, or keep the food for an heirloom upgrade) and one optional **blood door**, which only a certain trait can open.
-- Status: prototyped as one depth of 6-8 rooms, with a Warden in the furthest room
+- Status: prototyped with 3 Seals. Each Seal broken moves the family to a deeper, tougher dungeon and ends the expedition
 
 ### The curse and the ending
 - Rules:
@@ -122,7 +128,7 @@ A feature that serves none of these is out of scope.
   - **Lose:** the last heir falls, or generation 7 ends. Same chronicle, darker epilogue.
   - After a win, start a new family with a heavier curse (one more starting mark each time).
 - Tuning values: number of generations, Seals, marks.
-- Status: prototyped as a stand-in: 7 generations, beating the one Warden wins, then a short chronicle. No curse marks or ancestor boss yet
+- Status: prototyped as a stand-in: 7 generations and 3 Seals, the last held by the Curse, then a short chronicle. The Curse mentions your last ancestor but does not use their traits yet. No curse marks
 
 ### Heirlooms
 - Rules: one item per family. It gains a small property from each hero who carried it, named after them ("Bob's Edge: +1 crit").

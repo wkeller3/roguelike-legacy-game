@@ -48,7 +48,9 @@ class PlaythroughTests(GameTestCase):
 
     def fight(self):
         for _ in range(500):
-            if self.step(press=pygame.K_1) != "CombatState":
+            won = self.game.get_active_state().phase == "VICTORY"
+            press = pygame.K_SPACE if won else pygame.K_1
+            if self.step(press=press) != "CombatState":
                 return
         self.fail("The fight never ended")
 

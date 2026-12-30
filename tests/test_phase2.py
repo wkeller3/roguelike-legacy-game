@@ -191,7 +191,7 @@ class CombatTests(GameTestCase):
     def test_fleeing_moves_player_clear(self):
         combat = self.start_combat()
         self.game.context.active_enemy.next_action = "wind_up"
-        combat.handle_events(key(pygame.K_4))
+        combat.handle_events(key(pygame.K_6))
         self.assertEqual((combat.done, combat.next_state), (True, "EXPLORING"))
         self.assertEqual(self.player.health, self.player.max_health)
         exploring = create_state("EXPLORING", self.game)
@@ -203,7 +203,7 @@ class CombatTests(GameTestCase):
     def test_brave_cannot_flee(self):
         self.add_trait("brave")
         combat = self.start_combat()
-        combat.handle_events(key(pygame.K_4))
+        combat.handle_events(key(pygame.K_6))
         self.assertFalse(combat.done)
 
     def test_greedy_hero_stays_until_room_is_clear(self):
@@ -245,14 +245,46 @@ class CombatTests(GameTestCase):
             self.assertEqual(len(bosses), 1)
             self.assertNotEqual(bosses[0], (0, 0))
 
-    def test_beating_the_warden_wins(self):
-        self.start_combat()
-        self.game.context.active_enemy = create_enemy("warden", 400, 300)
+    def beat_boss(self):
+        context = self.game.context
+        context.game_map = GameMap(800, 600, 6, 8, "WEST", depth=context.depth)
+        rooms = context.game_map.rooms
+        coords, boss = next(
+            (c, e) for c, r in rooms.items() for e in r.enemies if e.is_boss
+        )
+        context.game_map.current_room_coords = coords
+        context.active_enemy = boss
         combat = create_state("COMBAT", self.game)
-        combat.active_enemy.health = 0
+        boss.health = 0
         combat.update(0)
         combat.handle_events(key(pygame.K_SPACE))
-        self.assertEqual(combat.next_state, "SAGA_END")
+        return boss, combat.next_state
+
+    def test_three_seals_win_the_saga(self):
+        healths = []
+        for name, state in (
+            ("Warden", "OVERWORLD"),
+            ("Warden", "OVERWORLD"),
+            ("Curse", "SAGA_END"),
+        ):
+            boss, next_state = self.beat_boss()
+            self.assertEqual((boss.name, next_state), (name, state))
+            healths.append(boss.max_health)
+        self.assertEqual(healths, sorted(set(healths)))  # Each one is tougher
+        self.assertEqual(self.player.expeditions, 2)
         end = create_state("SAGA_END", self.game)
         end.draw(self.game.virtual_screen)
         self.assertTrue(end.won)
+
+    def test_seals_and_depth_survive_a_save(self):
+        self.beat_boss()
+        self.start_combat()
+        context = self.game.context
+        context.game_map = GameMap(800, 600, 6, 8, "WEST", depth=context.depth)
+        before = context.game_map.to_dict()
+        self.game.state_stack = [create_state("EXPLORING", self.game)]
+        self.game.save_game_data()
+        fresh = main.Game()
+        fresh.load_and_start_from_save()
+        self.assertEqual(fresh.context.seals, 1)
+        self.assertEqual(fresh.context.game_map.to_dict(), before)

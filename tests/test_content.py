@@ -4,13 +4,12 @@ from unittest import mock
 
 import pygame
 
+from combat import attack_odds
 from enemy_actions import LABELS
 from factories import ENEMY_TEMPLATES, ITEM_TEMPLATES, create_enemy
 from room import Room
 from states import create_state
 from tests.helpers import GameTestCase, key, make_hero
-
-HIT = {"type": "hit", "damage": 20}
 
 
 class EnemyTrickTests(GameTestCase):
@@ -25,20 +24,14 @@ class EnemyTrickTests(GameTestCase):
         self.player.is_defending = defending
         self.combat._take_enemy_turn()
 
-    def attack(self, code):
-        with mock.patch("states.resolve_attack", return_value={**HIT, "message": ""}):
-            self.combat.current_turn = "PLAYER"
-            before = self.enemy.health
-            self.combat.handle_events(key(code))
-            return before - self.enemy.health
-
     def test_guard_stops_attacks_but_not_power_attacks(self):
-        self.enemy.health = self.enemy.max_health = 500
+        normal = attack_odds(self.player, self.enemy)
+        power = attack_odds(self.player, self.enemy, "power")
         self.enemy_does("guard")
-        self.assertEqual(self.attack(pygame.K_1), 5)
-        self.assertEqual(self.attack(pygame.K_2), 20)
+        self.assertLess(attack_odds(self.player, self.enemy)["high"], normal["low"])
+        self.assertEqual(attack_odds(self.player, self.enemy, "power"), power)
         self.enemy_does("normal")
-        self.assertEqual(self.attack(pygame.K_1), 20)
+        self.assertEqual(attack_odds(self.player, self.enemy), normal)
 
     def test_stolen_gold_comes_back(self):
         self.player.gold = 100

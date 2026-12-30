@@ -185,6 +185,7 @@ class Game:
             self.context.player = player
             self.context.game_map = game_map
             self.context.active_enemy = None
+            self.context.seals = save_data.get("seals", 0)
             self.context.family_tree = save_data.get("family_tree", [])
             self.context.load_npcs(save_data.get("npcs", {}))
             starting_state = save_data["last_state"]
@@ -233,6 +234,7 @@ class Game:
             "last_state": state_key_to_save,
             "family_tree": self.context.family_tree,
             "npcs": self.context.npcs_to_dict(),
+            "seals": self.context.seals,
         }
 
         with open(SAVE_FILE, "w") as f:

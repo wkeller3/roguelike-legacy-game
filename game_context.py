@@ -38,6 +38,7 @@ class GameContext:
 
         self.fate = ""  # How the current hero's story ended
         self.saga_won = False
+        self.seals = 0  # Broken by the whole family, and kept between generations
         self.fled_combat = False
         self.notice = ""
         self.notice_until = 0
@@ -116,7 +117,16 @@ class GameContext:
         limit = TUNING["expedition"]["max_expeditions"]
         return self.player.expeditions >= limit and self.can_continue()
 
-    def finish_expedition(self):
+    @property
+    def depth(self):
+        """How deep the next dungeon is."""
+        return min(self.seals + 1, len(TUNING["depths"]))
+
+    def break_seal(self):
+        self.seals += 1
+        self.saga_won = self.seals >= TUNING["saga"]["seals"]
+
+    def finish_expedition(self, broke_seal=False):
         """The hero came home alive. Heals them, and may bring a child."""
         rules = TUNING["expedition"]
         cleared = self.game_map.count_cleared_rooms()
@@ -126,7 +136,7 @@ class GameContext:
         player.expeditions += 1
         player.health = player.max_health
         spouse = self.get_spouse()
-        if cleared < rules["min_rooms_for_child"]:
+        if not broke_seal and cleared < rules["min_rooms_for_child"]:
             needed = rules["min_rooms_for_child"]
             self.set_notice(f"Home already? Clear {needed} rooms and it counts.")
         elif not spouse:
@@ -137,6 +147,10 @@ class GameContext:
             child = self._add_child(spouse)
             birth = random.choice(FLAVOR["births"])
             self.set_notice(birth.format(child=child.first_name))
+        if broke_seal:
+            left = TUNING["saga"]["seals"] - self.seals
+            news = f"Seal broken! {left} to go. The dungeon takes it personally."
+            self.set_notice(f"{news} {self.notice}", 9)
 
     def _add_child(self, spouse):
         taken = {child.first_name for child in self.player.children}

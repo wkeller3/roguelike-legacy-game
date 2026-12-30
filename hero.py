@@ -63,6 +63,13 @@ class Hero(BaseEntity):
         self.max_health = self.derive_max_health()
         self.health = self.max_health
 
+    def equip(self, item_index):
+        """Equips a weapon from the inventory, putting the old one in the bag."""
+        new_weapon = self.inventory.pop(item_index)
+        if self.equipped_weapon:
+            self.inventory.append(self.equipped_weapon)
+        self.equipped_weapon = new_weapon
+
     @property
     def max_stamina(self):
         steps = TUNING["combat"]["stamina_intelligence_steps"]

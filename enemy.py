@@ -4,8 +4,9 @@ import pygame
 import random
 import math
 import constants as C
+from combat import attack_odds
 from entity import BaseEntity
-from factories import GENE_TEMPLATES
+from factories import GENE_TEMPLATES, TUNING
 
 
 class Enemy(BaseEntity):
@@ -14,7 +15,7 @@ class Enemy(BaseEntity):
     All enemies share this same class and logic.
     """
 
-    def __init__(self, pos_x, pos_y, template_data, weapon):
+    def __init__(self, pos_x, pos_y, template_data, weapon, depth=1):
         super().__init__(name=template_data["name"], pos_x=pos_x, pos_y=pos_y)
 
         sprite_filename = template_data.get("sprite")
@@ -31,7 +32,11 @@ class Enemy(BaseEntity):
         self.rect = self.image.get_rect(center=(pos_x, pos_y))
 
         # Stats with random variation
-        self.health = random.randint(*template_data["health_range"])
+        scaling = TUNING["depths"][depth - 1]
+        self.depth = depth
+        self.damage_bonus = scaling["damage"]
+        base_health = random.randint(*template_data["health_range"])
+        self.health = int(base_health * scaling["health"])
         self.max_health = self.health
         # Populate genome from template
         stat_template = template_data.get("stats", {})
@@ -52,7 +57,6 @@ class Enemy(BaseEntity):
         # Shared AI and Combat State
         self.state = "WANDERING"
         self.special_actions = template_data.get("special_actions", {})
-        self.is_guarding = False
         self.stolen_gold = 0
         self.plan_combat()
         self.is_boss = template_data.get("boss", False)
@@ -74,15 +78,34 @@ class Enemy(BaseEntity):
                 return action
         return "normal"
 
+    def _roll_damage(self, action):
+        """Settles the damage in advance, so the player can be told exactly."""
+        kind = action if action == "vicious_bite" else "normal"
+        odds = attack_odds(self, self, kind)
+        return random.randint(odds["low"], odds["high"])
+
     def plan_combat(self):
-        """Commits to the next two actions, so the player can see them coming."""
+        """Commits to the next two moves, so the player can see them coming."""
+        self.is_guarding = False
+        self.off_balance = False
         self.next_action = self._roll_action(None)
+        self.next_damage = self._roll_damage(self.next_action)
+        self._plan_following()
+
+    def _plan_following(self):
         self.following_action = self._roll_action(self.next_action)
+        self.following_damage = self._roll_damage(self.following_action)
 
     def advance_plan(self):
-        """Moves on to the next planned action."""
+        """Moves on to the next planned move."""
         self.next_action = self.following_action
-        self.following_action = self._roll_action(self.next_action)
+        self.next_damage = self.following_damage
+        self._plan_following()
+
+    def interrupt(self):
+        """Loses the move being prepared, and any bite it was leading to."""
+        self.next_action = "reeling"
+        self._plan_following()
 
     def update_ai(self, player, screen_width, screen_height):
         # ... (This entire method is unchanged) ...
@@ -133,5 +156,6 @@ class Enemy(BaseEntity):
             "health": self.health,
             "max_health": self.max_health,
             "stolen_gold": self.stolen_gold,
+            "depth": self.depth,
             "rect_center": self.rect.center,
         }

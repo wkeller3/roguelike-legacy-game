@@ -11,7 +11,7 @@ pip install pygame
 - e: interact
 - g: give a gift, p: propose (near a suitor)
 - r: retire and hand over to an heir (in town, once you have a child)
-- 1-4: combat actions
+- 1-6: combat actions; space: continue after a win
 
 ### Assets ###
 Temporary assets from:

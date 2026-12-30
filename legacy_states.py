@@ -3,7 +3,7 @@
 import random
 import pygame
 import constants as C
-from factories import FLAVOR
+from factories import FLAVOR, TUNING
 from gene import StatGene
 from legacy_ui import draw_centered, draw_person_card
 from states import STATE_MAP, GameplayState
@@ -159,6 +159,8 @@ class SagaEndState(LegacyState):
             line = f"{node['generation']}. {node['first_name']} - {node.get('fate', 'Fate unknown')}"
             draw_centered(screen, self.font_text, line, y)
             y += 40
+        seals = f"Seals broken: {self.context.seals}/{TUNING['saga']['seals']}"
+        draw_centered(screen, self.font_text, seals, y + 15, C.GOLD)
         draw_centered(screen, self.font_text, "Press any key", 540, C.GRAY)
 
 
