@@ -28,6 +28,10 @@ class BaseEntity(pygame.sprite.Sprite):
         gene = self.genome.get(stat_id)
         return gene.value if isinstance(gene, StatGene) else 0
 
+    def weapon_bonus(self, weapon):
+        """Extra damage from the stat this weapon relies on."""
+        return self.get_stat(weapon.scales_with) // 2
+
     def has_trait(self, trait_id):
         """Checks if a trait is active, not just carried."""
         gene = self.genome.get(trait_id)

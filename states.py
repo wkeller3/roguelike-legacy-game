@@ -10,6 +10,7 @@ from hero import Hero
 from item import Consumable, Weapon
 from gamemap import GameMap
 from combat import resolve_attack
+from enemy_actions import LABELS, perform_special
 from legacy_ui import draw_person_card
 from map_view import draw_map
 from room import Room
@@ -205,7 +206,11 @@ class CharCreationState(BaseState):
                 rect,
                 3 if is_selected else 2,
             )
-            weapon_name_text = self.font_text.render(weapon.name, True, C.WHITE)
+            weapon_name_text = self.font_text.render(
+                f"{weapon.name} ({GENE_TEMPLATES[weapon.scales_with].name})",
+                True,
+                C.WHITE,
+            )
             screen.blit(weapon_name_text, (rect.x + 10, rect.y + 12))
         # Done Button
         self.data["ui_elements"]["done_button"].draw(screen)
@@ -714,8 +719,10 @@ class CombatState(GameplayState):
         super().__init__(game)
         self.current_room = self.game_map.get_current_room()
         self.active_enemy = self.context.active_enemy
+        self.font_log = pygame.font.Font(None, C.FONT_SIZE_LOG)
         self.combat_log = [f"You encounter {with_article(self.active_enemy.name)}!"]
         self.active_enemy.plan_combat()
+        self.active_enemy.is_guarding = False
         self.player.is_defending = False
         self.stamina = self.player.max_stamina
         self.current_turn = "PLAYER"
@@ -756,8 +763,12 @@ class CombatState(GameplayState):
                 elif event.key == pygame.K_4:
                     self._flee()
             if player_action:
-                self.combat_log.append(player_action["message"])
                 damage_dealt = player_action["damage"]
+                if self.active_enemy.is_guarding and event.key != pygame.K_2:
+                    block = TUNING["enemy_actions"]["guard_block"]
+                    damage_dealt = round(damage_dealt * (1 - block))
+                    player_action["message"] += f" (Guarded: only {damage_dealt})"
+                self.combat_log.append(player_action["message"])
                 self.active_enemy.health = max(
                     0, self.active_enemy.health - damage_dealt
                 )
@@ -786,11 +797,12 @@ class CombatState(GameplayState):
     def drop_chance(self, drop_list: list[dict], template_data):
         """Determines if something drops based on its drop chance."""
         for item in drop_list:
-            random_chance = random.random()
-            if random_chance < item["drop_chance"]:
+            luck = self.player.get_stat("luck")
+            luck_bonus = 1 + luck * TUNING["combat"]["loot_bonus_per_luck"]
+            if random.random() < item["drop_chance"] * luck_bonus:
                 self.player.inventory.append(template_data[item["item_id"]])
                 self.combat_log.append(
-                    f"You find a {template_data[item['item_id']].name}!"
+                    f"You find {with_article(template_data[item['item_id']].name)}!"
                 )
 
     def update(self, dt):
@@ -812,8 +824,11 @@ class CombatState(GameplayState):
                 gold_to_add = int(gold_to_add * (1 + avaricious_bonus))
             self.player.gold += gold_to_add
             self.combat_log.append(
-                f"The {self.active_enemy.name} is defeated! You find {gold_to_add} gold on them."
+                f"The {self.active_enemy.name} is defeated! You find {gold_to_add} gold."
             )
+            if self.active_enemy.stolen_gold:
+                self.player.gold += self.active_enemy.stolen_gold
+                self.combat_log.append("You take your stolen gold back.")
             self.player.experience += self.experience_to_gain
             # Check for item drops
             self.drop_chance(self.active_enemy.item_drops, ITEM_TEMPLATES)
@@ -841,10 +856,10 @@ class CombatState(GameplayState):
     def _take_enemy_turn(self):
         """Carries out the action the enemy was showing, then plans another."""
         action = self.active_enemy.next_action
-        if action == "wind_up":
-            self.combat_log.append(
-                f"The {self.active_enemy.name} growls, preparing a vicious bite!"
-            )
+        self.active_enemy.is_guarding = False
+        message = perform_special(action, self)
+        if message:
+            self.combat_log.append(message)
         else:
             self._resolve_enemy_attack(action)
         self.player.is_defending = False
@@ -879,25 +894,25 @@ class CombatState(GameplayState):
 
         # Only show the enemy health if they are still active
         if self.phase == "ACTIVE":
+            guarding = " (guarding)" if self.active_enemy.is_guarding else ""
+            name_text = self.font_log.render(
+                f"{self.active_enemy.name}{guarding}", True, C.RED
+            )
+            screen.blit(name_text, (C.INTERNAL_WIDTH - 250, 5))
             enemy_health_text = self.font_text.render(
-                f"{self.active_enemy.name} Health: {self.active_enemy.health}",
+                f"Health: {self.active_enemy.health}/{self.active_enemy.max_health}",
                 True,
                 C.RED,
             )
             screen.blit(enemy_health_text, (C.INTERNAL_WIDTH - 250, 20))
-            intent_labels = {
-                "normal": "Attack",
-                "wind_up": "Winding up",
-                "vicious_bite": "VICIOUS BITE",
-            }
             action = self.active_enemy.next_action
             intent_color = C.WHITE if action == "normal" else C.YELLOW
             intent_text = self.font_text.render(
-                f"Next: {intent_labels[action]}", True, intent_color
+                f"Next: {LABELS[action]}", True, intent_color
             )
             screen.blit(intent_text, (C.INTERNAL_WIDTH - 250, 50))
             if self.player.has_trait("second_sight"):
-                later = intent_labels[self.active_enemy.following_action]
+                later = LABELS[self.active_enemy.following_action]
                 later_text = self.font_text.render(f"Then: {later}", True, C.GRAY)
                 screen.blit(later_text, (C.INTERNAL_WIDTH - 250, 80))
 
@@ -908,7 +923,7 @@ class CombatState(GameplayState):
         messages_to_draw = self.combat_log[-4:]
         for i, message in enumerate(messages_to_draw):
             y_pos = log_start_y + i * line_height
-            log_text = self.font_text.render(message, True, C.WHITE)
+            log_text = self.font_log.render(message, True, C.WHITE)
             screen.blit(log_text, (log_start_x, y_pos))
 
         # Action Menu (Bottom-Right) - only if combat is active

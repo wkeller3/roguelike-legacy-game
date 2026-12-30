@@ -22,8 +22,11 @@ Finished. Regression tests are in `tests/test_phase1.py`.
 - [x] Five of the six traits from `design.md`, with their costs (Curse-touched waits for blood doors)
 - [x] Stamina and fleeing
 - [x] One Warden and one Seal as a stand-in ending
+- [x] A trick for every enemy, and a weapon for every stat, so an heir's genes change how they fight
 
-Balance check: a simple simulated player survived the first expedition about 74% of the time and won 24% of 150 sagas. Real players will differ.
+Content is now frozen until the gate passes.
+
+Balance check: a simple simulated player survived the first expedition about 82% of the time and won 33% of 200 sagas. Real players will differ.
 
 **Gate:** watch 5 people play without helping them. Move on if at least 3:
 - hesitate or talk aloud at the heir screen,

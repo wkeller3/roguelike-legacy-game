@@ -69,6 +69,10 @@ class Room:
             )
             # Restore its specific health
             enemy.health = enemy_data["health"]
+            enemy.max_health = enemy_data.get(
+                "max_health", max(enemy.max_health, enemy.health)
+            )
+            enemy.stolen_gold = enemy_data.get("stolen_gold", 0)
             self.all_sprites.add(enemy)
             self.enemies.add(enemy)
 

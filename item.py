@@ -13,11 +13,23 @@ class Item:
 class Weapon(Item):
     """A subclass of Item for equippable weapons."""
 
-    def __init__(self, item_id, name, value, base_damage, crit_chance, crit_multiplier):
+    def __init__(
+        self,
+        item_id,
+        name,
+        value,
+        base_damage,
+        crit_chance,
+        crit_multiplier,
+        scales_with="strength",
+        power_multiplier=1.5,
+    ):
         super().__init__(item_id, name, value)
         self.base_damage = base_damage
         self.crit_chance = crit_chance
         self.crit_multiplier = crit_multiplier
+        self.scales_with = scales_with  # The stat that adds damage
+        self.power_multiplier = power_multiplier
 
 
 class Consumable(Item):

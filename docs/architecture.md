@@ -14,6 +14,7 @@
 | `game_context.py` | Data shared between states: player, map, NPCs, family tree. Also the rules for expeditions, births and succession |
 | `gene.py` | Gene classes and `breed_genomes` |
 | `combat.py` | `resolve_attack`: hit, damage, crit |
+| `enemy_actions.py` | What each enemy trick does, and its label on screen |
 | `entity.py`, `hero.py`, `enemy.py`, `npc.py` | Characters. `NPC` does not inherit from `BaseEntity` |
 | `gamemap.py`, `room.py`, `map_view.py` | Dungeon layout, room contents, map overlay |
 | `factories.py` | Loads JSON at import; builds items, genes, enemies |

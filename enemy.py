@@ -5,7 +5,7 @@ import random
 import math
 import constants as C
 from entity import BaseEntity
-from factories import GENE_TEMPLATES, TUNING
+from factories import GENE_TEMPLATES
 
 
 class Enemy(BaseEntity):
@@ -51,6 +51,9 @@ class Enemy(BaseEntity):
 
         # Shared AI and Combat State
         self.state = "WANDERING"
+        self.special_actions = template_data.get("special_actions", {})
+        self.is_guarding = False
+        self.stolen_gold = 0
         self.plan_combat()
         self.is_boss = template_data.get("boss", False)
         self.wander_direction = self.get_random_direction()
@@ -65,8 +68,10 @@ class Enemy(BaseEntity):
         """A wind-up is always followed by the bite it promised."""
         if previous_action == "wind_up":
             return "vicious_bite"
-        if random.random() < TUNING["combat"]["wind_up_chance"]:
-            return "wind_up"
+        for action, chance in self.special_actions.items():
+            # The same trick twice running would drag the fight out
+            if action != previous_action and random.random() < chance:
+                return action
         return "normal"
 
     def plan_combat(self):
@@ -124,7 +129,9 @@ class Enemy(BaseEntity):
     def to_dict(self):
         """Converts the enemy's current state to a dictionary."""
         return {
-            "type": self.name.lower(),
+            "type": self.type_id,
             "health": self.health,
+            "max_health": self.max_health,
+            "stolen_gold": self.stolen_gold,
             "rect_center": self.rect.center,
         }

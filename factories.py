@@ -34,6 +34,8 @@ for item_id, item_data in ITEM_TEMPLATES_DATA.items():
             base_damage=tuple(item_data["base_damage"]),
             crit_chance=item_data["crit_chance"],
             crit_multiplier=item_data["crit_multiplier"],
+            scales_with=item_data["scales_with"],
+            power_multiplier=item_data.get("power_multiplier", 1.5),
         )
     elif item_type == "consumable":
         ITEM_TEMPLATES[item_id] = Consumable(
@@ -88,7 +90,9 @@ def create_enemy(enemy_name, x, y):
     template = ENEMY_TEMPLATES[enemy_name]
     weapon_id = template["weapon"]
     weapon = ITEM_TEMPLATES[weapon_id]
-    return Enemy(x, y, template, weapon)
+    enemy = Enemy(x, y, template, weapon)
+    enemy.type_id = enemy_name
+    return enemy
 
 
 def get_available_enemy_types():

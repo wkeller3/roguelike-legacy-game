@@ -75,7 +75,30 @@ A feature that serves none of these is out of scope.
   - Dexterity: hit and dodge chance
   - Intelligence: potion strength and maximum stamina (+1 at 10, +1 at 16)
   - Luck: crit chance and loot rarity
-- Status: prototyped; Luck does not affect loot yet
+- Status: prototyped
+
+### Enemies
+- Rules: each enemy has one trick, shown a turn ahead, with a clear answer. An enemy never repeats its trick twice running. Defending also stops theft and guilt trips.
+
+| Enemy | Trick | Best answer |
+|---|---|---|
+| Goblin | Picks your pocket | Defend, or kill it to get the gold back |
+| Orc | Winds up a vicious bite | Defend or flee |
+| Skeleton | Guards, blocking 75% | Power Attack ignores it |
+| Ambitious Mould | Regrows 20% health | Save stamina and burst it down |
+| Disappointed Ancestor | Guilt trip: drains 2 stamina | Defend ("You pretend not to hear") |
+| Warden | Winds up and guards | Everything above |
+
+- Tuning values: `enemies.json` for stats and how often each trick is used; `enemy_actions` in `tuning.json` for its strength.
+- Status: prototyped. The three newest enemies and the Warden are coloured squares
+
+### Weapons
+- Rules: every weapon adds half of one stat to its damage, so the best weapon depends on who inherits. A specialist should always prefer the weapon for their stat.
+  - Strength: Broadsword, Crude Axe (Power Attack does double damage), The Good Kitchen Knife
+  - Dexterity: Twin Daggers, Rusty Dagger
+  - Intelligence: Iron Staff
+  - Luck: Lucky Horseshoe
+- Status: prototyped
 
 ### Courtship
 - Rules:
@@ -108,7 +131,7 @@ A feature that serves none of these is out of scope.
 ## Out of Scope (for now)
 - Walkable overworld: replace it with a menu or door from town
 - Quests, forging, player housing, vendors beyond one shop
-- Hero classes: traits already do this job
+- Hero classes and a separate powers system: traits already do this job
 - Experience and levels: they compete with genetics as the way to grow
 - DLC, cosmetics, seasonal events, multiplayer
 

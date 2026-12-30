@@ -15,7 +15,7 @@ def resolve_attack(attacker, defender, attack_type="normal"):
     # Apply modifiers based on the attack type
     if attack_type == "power":
         hit_modifier = -20  # Power attacks are 20% less likely to hit
-        damage_modifier = 1.5  # Power attacks deal 150% damage
+        damage_modifier = attacker.equipped_weapon.power_multiplier
         message_prefix = "A powerful blow! "
     # --- Logic for the enemy's special attack ---
     elif attack_type == "vicious_bite":
@@ -42,9 +42,8 @@ def resolve_attack(attacker, defender, attack_type="normal"):
     min_dmg, max_dmg = attacker.equipped_weapon.base_damage
     base_damage = random.randint(min_dmg, max_dmg)
 
-    # 3. Add Strength Bonus
-    strength_bonus = attacker.get_stat("strength") // 2
-    total_damage = base_damage + strength_bonus
+    # 3. Add the bonus from the weapon's stat
+    total_damage = base_damage + attacker.weapon_bonus(attacker.equipped_weapon)
 
     # --- Check for "Brave" trait effect ---
     if attacker.has_trait("brave") and attacker.health < (attacker.max_health * 0.3):

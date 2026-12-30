@@ -17,12 +17,12 @@
         "base_hit_chance": 85,
         "hit_per_dexterity": 2,
         "dodge_per_dexterity": 2,
-        "wind_up_chance": 0.10,
         "defend_block": 0.5,
         "base_stamina": 3,
         "stamina_intelligence_steps": [10, 16],
         "power_attack_cost": 2,
-        "room_clear_heal": 0.2
+        "room_clear_heal": 0.2,
+        "loot_bonus_per_luck": 0.05
     },
     "rooms": { "enemies_per_room": [1, 2] },
     "courtship": {
@@ -35,5 +35,11 @@
         ],
         "positions": [[400, 120], [600, 200], [300, 480]],
         "wants": ["goblin_ear", "healing_potion", "rusty_dagger", "crude_axe"]
+    },
+    "enemy_actions": {
+        "guard_block": 0.75,
+        "regrow_share": 0.2,
+        "pickpocket_gold": [5, 20],
+        "guilt_trip_stamina": 2
     }
 }

@@ -3,10 +3,9 @@
 import pygame
 import json
 import constants as C
-from factories import GENE_TEMPLATES
+from factories import GENE_TEMPLATES, ITEM_TEMPLATES
 from gamemap import GameMap
 from gene import StatGene, genome_from_dict
-from item import Weapon
 from ui_elements import Button
 from states import STATE_MAP, create_state
 import legacy_states  # noqa: F401  (registers the family screens)
@@ -76,14 +75,8 @@ class Game:
                 {"strength": 5, "dexterity": 5, "intelligence": 5, "luck": 5},
                 GENE_TEMPLATES,
             )
-            player.equipped_weapon = Weapon(
-                item_id="broadsword",
-                name="Developer Sword",
-                value=0,
-                base_damage=(10, 15),
-                crit_chance=0.1,
-                crit_multiplier=2.0,
-            )
+            player.equipped_weapon = ITEM_TEMPLATES["broadsword"]
+            player.restore()
 
             self.context.player = player
             self.state_stack.append(create_state("TOWN", self))
@@ -92,20 +85,8 @@ class Game:
 
     def load_char_creation_data(self):
         """Loads and prepares all data needed for the character creation screen."""
-        with open("items.json", "r") as f:
-            weapons_data = json.load(f)
         starter_weapon_ids = ["broadsword", "twin_daggers", "iron_staff"]
-        weapon_objects = [
-            Weapon(
-                name=weapons_data[w_id]["name"],
-                base_damage=tuple(weapons_data[w_id]["base_damage"]),
-                crit_chance=weapons_data[w_id]["crit_chance"],
-                crit_multiplier=weapons_data[w_id]["crit_multiplier"],
-                item_id=w_id,
-                value=weapons_data[w_id]["value"],
-            )
-            for w_id in starter_weapon_ids
-        ]
+        weapon_objects = [ITEM_TEMPLATES[w_id] for w_id in starter_weapon_ids]
         data = {
             "name": "",
             "name_active": False,
