@@ -74,6 +74,8 @@ class CharCreationState(BaseState):
         self.font_small = pygame.font.Font(None, 22)
 
     def handle_events(self, event):
+        if self.done:
+            return  # Ignore input left over from the frame the hero was made
         super().handle_events(event)
         # Handle button clicks using the Button class's method
         for stat_id, gene in self.temp_genome.items():
@@ -95,8 +97,11 @@ class CharCreationState(BaseState):
             )
             trait = self.traits[self.trait_idx]
             copies = 1 if trait.dominant else 2  # Recessive traits need two to show
-            self.temp_genome[trait.gene_id] = make_trait(trait, copies)
-            player.genome = self.temp_genome
+            # A new dict, because this screen treats temp_genome as stats only
+            player.genome = {
+                **self.temp_genome,
+                trait.gene_id: make_trait(trait, copies),
+            }
             player.equipped_weapon = self.data["weapon_choices"][
                 self.data["selected_weapon_idx"]
             ]
