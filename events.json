@@ -1,0 +1,103 @@
+{
+    "suspicious_altar": {
+        "title": "A Suspicious Altar",
+        "text": "It hums. There is a small sign: 'Definitely not a trap.' The handwriting is poor.",
+        "choices": [
+            {"text": "Lick it", "stat": "luck",
+             "success": {"text": "It tastes of destiny. Something in your blood rearranges itself.", "mutate": {"stat": "luck", "amount": 3}},
+             "failure": {"text": "It tastes of trap.", "health": -0.25}},
+            {"text": "Lift it and look underneath", "stat": "strength",
+             "success": {"text": "Offerings! The gods weren't using them.", "gold": 70},
+             "failure": {"text": "You put your back out. The altar tuts.", "health": -0.15}},
+            {"text": "Back away respectfully", "success": {"text": "The altar seems a little hurt."}}
+        ]
+    },
+    "family_grave": {
+        "title": "A Familiar Grave",
+        "text": "{ancestor} is buried here. Fresh flowers. Nobody you know would have done that.",
+        "choices": [
+            {"text": "Dig. They'd want you to have it", "stat": "strength",
+             "success": {"text": "They were buried with their savings, out of spite.", "gold": 90},
+             "failure": {"text": "Something in there digs back.", "health": -0.25}},
+            {"text": "Ask {ancestor} for advice", "stat": "intelligence",
+             "success": {"text": "'Don't get hit,' says the grave. Annoyingly, it helps.", "mutate": {"stat": "dexterity", "amount": 2}},
+             "failure": {"text": "You get forty minutes on how you hold your sword.", "health": -0.1}},
+            {"text": "Take the flowers", "success": {"text": "Under them is a potion. Under that, guilt.", "item": "healing_potion"}}
+        ]
+    },
+    "goblin_bookkeeper": {
+        "title": "The Goblin Bookkeeper",
+        "text": "'You people keep killing my staff,' it says, turning a ledger towards you. 'Shall we discuss compensation?'",
+        "choices": [
+            {"text": "Audit the books", "stat": "intelligence",
+             "success": {"text": "You find an error in your favour. It weeps, and pays.", "gold": 80},
+             "failure": {"text": "You somehow owe tax.", "gold": -40}},
+            {"text": "Pay 30 gold in damages", "cost": 30,
+             "success": {"text": "Touched, it hands over the staff medical supplies.", "item": "healing_potion", "health": 0.25}},
+            {"text": "Leave before it finds the invoice", "success": {"text": "It'll be in the post."}}
+        ]
+    },
+    "glowing_soup": {
+        "title": "Unattended Soup",
+        "text": "A cauldron of glowing soup, still warm. A note reads: 'NOT YOURS, GERALD.'",
+        "choices": [
+            {"text": "Eat the soup", "stat": "strength",
+             "success": {"text": "Your bones feel thicker. Your future children feel a chill.", "mutate": {"stat": "strength", "amount": 3}, "health": 0.2},
+             "failure": {"text": "Gerald had the right idea.", "health": -0.3}},
+            {"text": "Bottle some for later", "stat": "dexterity",
+             "success": {"text": "It's basically a potion. Basically.", "item": "healing_potion"},
+             "failure": {"text": "You bottle your own hand.", "health": -0.15}},
+            {"text": "Leave it for Gerald", "success": {"text": "Somewhere, Gerald is happy. You feel rested.", "health": 0.15}}
+        ]
+    },
+    "locked_chest": {
+        "title": "A Smug Chest",
+        "text": "It's locked, and somehow pleased about it.",
+        "choices": [
+            {"text": "Pick the lock", "stat": "dexterity",
+             "success": {"text": "Click. The chest stops smiling.", "gold": 60, "item": "healing_potion"},
+             "failure": {"text": "It bites. Of course it bites.", "health": -0.2}},
+            {"text": "Guess the combination", "stat": "luck",
+             "success": {"text": "1-2-3-4. Really?", "gold": 100},
+             "failure": {"text": "The chest laughs until you leave.", "health": -0.05}},
+            {"text": "Ignore it. That's what it hates", "success": {"text": "You hear quiet sobbing behind you."}}
+        ]
+    },
+    "mirror": {
+        "title": "An Honest Mirror",
+        "text": "'You look tired,' says the mirror. 'I could fix that. I could fix a lot of things.'",
+        "choices": [
+            {"text": "Ask to be cleverer", "cost_health": 0.2,
+             "success": {"text": "You suddenly understand taxes. It hurts.", "mutate": {"stat": "intelligence", "amount": 3}}},
+            {"text": "Ask to be quicker", "cost_health": 0.2,
+             "success": {"text": "You leave before you've finished asking.", "mutate": {"stat": "dexterity", "amount": 3}}},
+            {"text": "Tell it you look fine", "success": {"text": "'Sure,' says the mirror. You feel oddly better.", "health": 0.1}}
+        ]
+    },
+    "retired_hero": {
+        "title": "A Retired Hero",
+        "text": "An old man sits among some bones. 'I also came for the curse,' he says. 'In my thirties.'",
+        "choices": [
+            {"text": "Let him teach you his one move", "stat": "dexterity",
+             "success": {"text": "It's a good move. It explains why he's still alive.", "mutate": {"stat": "dexterity", "amount": 2}},
+             "failure": {"text": "He demonstrates it on you.", "health": -0.2}},
+            {"text": "Arm-wrestle him for his purse", "stat": "strength",
+             "success": {"text": "He takes it well. You take it better.", "gold": 75},
+             "failure": {"text": "He has done this before.", "gold": -30}},
+            {"text": "Sit with him a while", "success": {"text": "You swap stories. His are all about soup.", "health": 0.25}}
+        ]
+    },
+    "coin_fountain": {
+        "title": "The Bottomless Fountain",
+        "text": "Coins glitter at the bottom, which the fountain's name suggests it shouldn't have.",
+        "choices": [
+            {"text": "Toss in 25 gold and make a wish", "cost": 25, "stat": "luck",
+             "success": {"text": "Granted, with the usual side effects.", "mutate": {"stat": "luck", "amount": 3}, "health": 0.5},
+             "failure": {"text": "The fountain keeps the money and your dignity."}},
+            {"text": "Reach in and grab some", "stat": "dexterity",
+             "success": {"text": "Other people's wishes spend just fine.", "gold": 65},
+             "failure": {"text": "Something reaches back.", "health": -0.2}},
+            {"text": "Drink from it", "success": {"text": "Refreshing, in a coppery way.", "health": 0.2}}
+        ]
+    }
+}

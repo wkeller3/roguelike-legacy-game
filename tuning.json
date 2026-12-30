@@ -1,0 +1,72 @@
+{
+    "saga": { "generations": 7, "seals": 3 },
+    "depths": [
+        {
+            "enemies": [2, 2], "health": 0.55, "damage": 3,
+            "boss": "warden", "boss_health": 1.2, "boss_damage": 3
+        },
+        {
+            "enemies": [2, 2], "health": 0.6, "damage": 4,
+            "boss": "warden", "boss_health": 1.4, "boss_damage": 6
+        },
+        {
+            "enemies": [2, 3], "health": 0.6, "damage": 3,
+            "boss": "curse", "boss_health": 1.6, "boss_damage": 9
+        }
+    ],
+    "expedition": {
+        "min_rooms_for_child": 3,
+        "max_children": 4,
+        "max_expeditions": 4,
+        "gold_kept_on_death": 0.5
+    },
+    "genetics": { "mutation_chance": 0.08, "trait_mutation_chance": 0.02 },
+    "hero": {
+        "base_health": 100,
+        "health_per_strength": 4,
+        "potion_heal_per_intelligence": 2,
+        "heir_weapon": "kitchen_knife"
+    },
+    "combat": {
+        "base_hit_chance": 85,
+        "hit_per_dexterity": 2,
+        "dodge_per_dexterity": 2,
+        "defend_block": 0.5,
+        "counter_multiplier": 1.5,
+        "base_stamina": 3,
+        "stamina_intelligence_steps": [10, 16],
+        "power_attack_cost": 2,
+        "room_clear_heal": 0.35,
+        "loot_bonus_per_luck": 0.05
+    },
+    "rooms": { "clear_gold": [10, 30], "events_per_dungeon": 3 },
+    "events": {
+        "base_chance": 35,
+        "chance_per_stat": 5,
+        "min_chance": 5,
+        "max_chance": 95
+    },
+    "trait_moves": {
+        "charge_health": 0.1,
+        "play_dead_stamina": 1,
+        "bribe_gold": 30,
+        "frenzy_hits": 2
+    },
+    "courtship": {
+        "marriage_threshold": 60,
+        "wanted_gift_bonus": 30,
+        "tiers": [
+            { "relationship": 65, "alleles": [1, 5] },
+            { "relationship": 45, "alleles": [2, 7] },
+            { "relationship": 25, "alleles": [4, 9] }
+        ],
+        "positions": [[400, 120], [600, 200], [300, 480]],
+        "wants": ["goblin_ear", "healing_potion", "rusty_dagger", "crude_axe"]
+    },
+    "enemy_actions": {
+        "guard_block": 0.75,
+        "regrow_share": 0.2,
+        "pickpocket_gold": [5, 20],
+        "guilt_trip_stamina": 2
+    }
+}

@@ -1,7 +1,6 @@
 # entity.py
 import pygame
 import constants as C
-import copy
 from gene import StatGene, TraitGene
 
 
@@ -28,9 +27,22 @@ class BaseEntity(pygame.sprite.Sprite):
         gene = self.genome.get(stat_id)
         return gene.value if isinstance(gene, StatGene) else 0
 
+    def weapon_bonus(self, weapon):
+        """Extra damage from the stat this weapon relies on."""
+        return self.get_stat(weapon.scales_with) // 2
+
     def has_trait(self, trait_id):
-        """Checks if a specific trait exists in the genome."""
-        return trait_id in self.genome
+        """Checks if a trait is active, not just carried."""
+        gene = self.genome.get(trait_id)
+        return isinstance(gene, TraitGene) and gene.is_expressed
+
+    def trait_effect(self, effect_id, default=0):
+        """Returns an effect's value from whichever active trait provides it."""
+        for gene in self.genome.values():
+            if isinstance(gene, TraitGene) and gene.is_expressed:
+                if effect_id in gene.effects:
+                    return gene.effects[effect_id]
+        return default
 
     def get_stat_genes(self):
         """Returns a sorted list of all StatGene objects in the genome."""

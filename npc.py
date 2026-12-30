@@ -2,8 +2,15 @@
 import pygame
 import constants as C
 import random
-from factories import GENE_TEMPLATES
-from gene import StatGene, TraitGene
+from factories import FLAVOR, GENE_TEMPLATES, ITEM_TEMPLATES, TUNING
+from gene import (
+    StatGene,
+    TraitGene,
+    genome_from_dict,
+    genome_to_dict,
+    make_stat,
+    make_trait,
+)
 
 
 class NPC(pygame.sprite.Sprite):
@@ -43,67 +50,44 @@ class NPC(pygame.sprite.Sprite):
         # If NPC is a potential partner, whether they are married and to whom (store name/id)
         self.spouse = None
 
-        # Initialize genome with random stats and traits
-        self.genome = {}
-
-        # Add random stats (all NPCs get stats)
-        for gene_id, tmpl in GENE_TEMPLATES.items():
-            if isinstance(tmpl, StatGene):
-                # Generate a random value between min and max
-                value = random.randint(tmpl.min_value, tmpl.max_value)
-                self.genome[gene_id] = StatGene(
-                    gene_id, tmpl.name, "stat", value, tmpl.min_value, tmpl.max_value
-                )
-            elif isinstance(tmpl, TraitGene):
-                # 10% chance for each trait
-                if random.random() < 0.10:
-                    self.genome[gene_id] = TraitGene(
-                        gene_id,
-                        tmpl.name,
-                        "trait",
-                        tmpl.description,
-                        tmpl.effects.copy(),  # Make a copy of effects
-                    )
-
-        # Villager NPCs get better stats than generic NPCs
-        if template_data.get("npc_type") == "villager":
-            # Boost their stats a bit (especially for marriage candidates)
-            for gene_id, gene in self.genome.items():
-                if isinstance(gene, StatGene):
-                    # Ensure villagers have at least average stats
-                    min_val = max(gene.value, (gene.min_value + gene.max_value) // 2)
-                    gene.value = random.randint(min_val, gene.max_value)
-
-        # Store metadata about genes for UI/debug
-        self.gene_metadata = {
-            "npc_type": template_data.get("npc_type", "generic"),
-            "generation": 1,
+        # Kept so generated suitors can be rebuilt from a save
+        self.template_data = template_data
+        self.wants = template_data.get("wants")
+        allele_range = template_data.get("alleles", [1, 5])
+        self.genome = {
+            gene_id: make_stat(tmpl, [random.randint(*allele_range) for _ in range(2)])
+            for gene_id, tmpl in GENE_TEMPLATES.items()
+            if isinstance(tmpl, StatGene)
         }
+        if self.npc_type == "suitor":
+            trait = random.choice(
+                [t for t in GENE_TEMPLATES.values() if isinstance(t, TraitGene)]
+            )
+            copies = 1 if trait.dominant else random.randint(1, 2)
+            self.genome[trait.gene_id] = make_trait(trait, copies)
+
+    def gift_value(self, item):
+        """How much fondness a gift is worth, before a little luck."""
+        value = min(20, max(1, item.value // 10))
+        if item.item_id == "healing_potion":
+            value += 2  # people like potions
+        if item.item_id == self.wants:
+            value += TUNING["courtship"]["wanted_gift_bonus"]
+        return value
 
     def give_gift(self, item):
-        """
-        Player gives an item to the NPC. Returns a tuple (accepted: bool, delta_relationship: int).
-        Simple logic: higher value items increase relationship more; some items get special bonus.
-        """
-        # Basic value-based relationship bump
-        value = getattr(item, "value", 1)
-        base_bump = min(20, max(1, value // 10))
-
-        # NPC type / trait hooks could modify the bump. Keep simple for now.
-        if item.item_id == "healing_potion":
-            base_bump += 2  # people like potions
-
-        # Random small variance
-        delta = base_bump + random.randint(-1, 2)
-        self.relationship = max(0, min(100, self.relationship + delta))
-
-        # NPC accepts the gift (could add rejection logic later)
+        """Accepts a gift. Returns (accepted, change in relationship)."""
+        delta = max(0, self.gift_value(item) + random.randint(-1, 2))
+        self.relationship = min(100, self.relationship + delta)
         return True, delta
 
     def can_receive_proposal(self):
         """Return True if NPC would accept a marriage proposal based on current relationship."""
-        # Threshold can be tuned; could include quests / reputation requirements
-        return self.relationship >= 60 and self.spouse is None
+        return (
+            self.npc_type == "suitor"
+            and self.spouse is None
+            and self.relationship >= TUNING["courtship"]["marriage_threshold"]
+        )
 
     def accept_proposal(self, player):
         """
@@ -120,14 +104,61 @@ class NPC(pygame.sprite.Sprite):
         return False
 
     def to_dict(self):
-        """Serialize minimal NPC state for saves (relationship + spouse)"""
+        """Serialize the NPC state that must survive a save."""
         return {
             "name": self.name,
             "relationship": self.relationship,
             "spouse": self.spouse,
+            "template": self.template_data,
+            "genome": genome_to_dict(self.genome),
+            "inventory": [item.item_id for item in self.inventory],
         }
 
     def load_state(self, data):
         """Restore NPC runtime fields from saved state dict."""
         self.relationship = data.get("relationship", self.relationship)
         self.spouse = data.get("spouse", self.spouse)
+        if "genome" in data:
+            self.genome = genome_from_dict(data["genome"], GENE_TEMPLATES)
+        self.inventory = [ITEM_TEMPLATES[i_id] for i_id in data.get("inventory", [])]
+
+
+def create_suitors(excluded_names=()):
+    """Creates one suitor per tier: the better the genes, the harder to impress."""
+    rules = TUNING["courtship"]
+    names = [n for n in FLAVOR["suitor_names"] if n not in excluded_names]
+    names = random.sample(names, len(rules["tiers"]))
+    moods = ("eager", "choosy", "picky")
+    suitors = []
+    for name, tier, pos, mood in zip(names, rules["tiers"], rules["positions"], moods):
+        wants = random.choice(rules["wants"])
+        quip = random.choice(FLAVOR["suitor_quips"][mood])
+        gift_name = ITEM_TEMPLATES[wants].name
+        dialogue = {
+            "start": {
+                "text": quip,
+                "choices": [
+                    {"text": "What would win you over?", "target": "wants"},
+                    {"text": "Lovely. Goodbye.", "target": None},
+                ],
+            },
+            "wants": {
+                "text": f"A {gift_name}. Don't ask why.",
+                "choices": [{"text": "I wasn't going to.", "target": None}],
+            },
+        }
+        suitors.append(
+            NPC(
+                {
+                    "name": name,
+                    "pos": pos,
+                    "sprite": "assets/villager.png",
+                    "npc_type": "suitor",
+                    "starting_relationship": tier["relationship"],
+                    "alleles": tier["alleles"],
+                    "wants": wants,
+                    "dialogue_nodes": dialogue,
+                }
+            )
+        )
+    return suitors

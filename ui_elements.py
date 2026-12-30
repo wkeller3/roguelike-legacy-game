@@ -3,7 +3,15 @@ import pygame
 import constants as C
 import os
 
+from factories import GENE_TEMPLATES
 from item import Consumable, Weapon
+
+
+def shop_label(item, price):
+    """Item name and price, plus the stat that makes a weapon stronger."""
+    if isinstance(item, Weapon):
+        return f"{item.name} - {item.scales_with[:3].upper()} ({price}g)"
+    return f"{item.name} ({price}g)"
 
 
 def wrap_text(text, font, max_width):
@@ -135,7 +143,7 @@ class DialogueBox(UIElement):
             return
 
         target_node = current_node["choices"][choice_index]["target"]
-        if target_node == "end":
+        if target_node is None or target_node == "end":
             self.is_active = False  # End conversation
         else:
             self.current_node_key = target_node  # Go to next node
@@ -163,6 +171,13 @@ class DialogueBox(UIElement):
                 or event.key == pygame.K_e
             ):
                 self._select_choice(self.selected_choice_idx)
+
+        # Hovering selects. Event positions are already scaled to the game's
+        # resolution, unlike pygame.mouse.get_pos().
+        elif event.type == pygame.MOUSEMOTION:
+            for i, choice_rect in enumerate(self.choice_rects):
+                if choice_rect.collidepoint(event.pos):
+                    self.selected_choice_idx = i
 
         # Handle Mouse Click Input
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
@@ -200,16 +215,8 @@ class DialogueBox(UIElement):
 
         # --- NEW: Mouse Hover and Keyboard Selection for choices ---
         self.choice_rects = []
-        mouse_pos = pygame.mouse.get_pos()
         choice_y_start = self.rect.y + 90
         for i, choice in enumerate(current_node["choices"]):
-            # Check for mouse hover to update selection
-            temp_rect = pygame.Rect(
-                self.rect.x + 25, choice_y_start + i * 25, self.rect.width - 50, 25
-            )
-            if temp_rect.collidepoint(mouse_pos):
-                self.selected_choice_idx = i
-
             # Determine color based on selection
             color = (
                 (200, 200, 255) if i == self.selected_choice_idx else (150, 150, 180)
@@ -307,7 +314,15 @@ class CharacterSheet(UIElement):
             screen.blit(no_traits_text, (self.rect.x + 30, y_offset + 40))
         else:
             for i, gene in enumerate(trait_genes):
-                trait_text = self.font_text.render(f"- {gene.name}", True, C.GRAY)
+                trait_text = self.font_text.render(
+                    (
+                        f"- {gene.name}"
+                        if gene.is_expressed
+                        else f"- {gene.name} (carried)"
+                    ),
+                    True,
+                    C.GRAY,
+                )
                 screen.blit(trait_text, (self.rect.x + 30, y_offset + 40 + i * 30))
 
         # Gold Display (Left Column, below Attributes)
@@ -340,7 +355,10 @@ class CharacterSheet(UIElement):
 
             # Weapon Stats
             dmg_text = self.font_text.render(
-                f"Damage: {weapon.base_damage[0]}-{weapon.base_damage[1]}", True, C.GRAY
+                f"Damage: {weapon.base_damage[0]}-{weapon.base_damage[1]}"
+                f" +{self.player.weapon_bonus(weapon)} ({GENE_TEMPLATES[weapon.scales_with].name})",
+                True,
+                C.GRAY,
             )
             screen.blit(dmg_text, (x_offset + 10, y_offset))
             y_offset += 30
@@ -363,7 +381,8 @@ class CharacterSheet(UIElement):
         # --- Interactive Inventory Section ---
         x_offset = self.rect.x + 300
         y_offset = self.rect.y + 280
-        inv_header = self.font_header.render("Inventory", True, C.WHITE)
+        count = len(self.player.inventory)
+        inv_header = self.font_header.render(f"Inventory ({count})", True, C.WHITE)
         screen.blit(inv_header, (x_offset, y_offset))
         y_offset += 40
 
@@ -374,7 +393,11 @@ class CharacterSheet(UIElement):
         else:
             if self.selected_item_idx >= len(self.player.inventory):
                 self.selected_item_idx = len(self.player.inventory) - 1
-            for i, item in enumerate(self.player.inventory):
+            # Only a few rows fit, so scroll to keep the selected item in view
+            rows = 4
+            first = max(0, self.selected_item_idx - rows + 1)
+            visible = list(enumerate(self.player.inventory))[first : first + rows]
+            for i, item in visible:
                 color = C.WHITE if i == self.selected_item_idx else C.GRAY
                 item_text = self.font_text.render(f"- {item.name}", True, color)
                 item_rect = screen.blit(item_text, (x_offset + 10, y_offset))
@@ -534,6 +557,8 @@ class MainMenu(UIElement):
 class ShopUI(UIElement):
     """A UI component for the shop/vendor screen."""
 
+    VISIBLE_ROWS = 9
+
     def __init__(self, game, vendor, player):
         rect = pygame.Rect(50, 50, C.INTERNAL_WIDTH - 100, C.INTERNAL_HEIGHT - 100)
         super().__init__(rect)
@@ -542,6 +567,8 @@ class ShopUI(UIElement):
         self.player = player
         self.font_header = pygame.font.Font(None, C.FONT_SIZE_HEADER)
         self.font_text = pygame.font.Font(None, C.FONT_SIZE_TEXT)
+        self.font_item = pygame.font.Font(None, 20)
+        self.scroll = 0  # First inventory row shown
         self.buy_buttons = []
         self.sell_buttons = []
 
@@ -553,8 +580,14 @@ class ShopUI(UIElement):
 
         for i, button in enumerate(self.sell_buttons):
             if button.handle_event(event):
-                self.game.get_active_state().sell_item(i)
+                self.game.get_active_state().sell_item(self.scroll + i)
                 return
+
+        if event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_UP:
+                self.scroll -= 1
+            elif event.key == pygame.K_DOWN:
+                self.scroll += 1
 
     def draw(self, screen):
         # Draw a background for the whole screen
@@ -574,8 +607,8 @@ class ShopUI(UIElement):
         self.buy_buttons = []
         y_offset = self.rect.y + 70
         for i, item in enumerate(self.vendor.inventory):
-            item_text = self.font_text.render(
-                f"{item.name} ({item.value}g)", True, C.WHITE
+            item_text = self.font_item.render(
+                shop_label(item, item.value), True, C.WHITE
             )
             screen.blit(item_text, (self.rect.x + 20, y_offset))
 
@@ -603,9 +636,16 @@ class ShopUI(UIElement):
 
         self.sell_buttons = []
         y_offset = self.rect.y + 100
-        for i, item in enumerate(self.player.inventory):
-            item_text = self.font_text.render(
-                f"{item.name} ({item.value // 2}g)", True, C.WHITE
+        total = len(self.player.inventory)
+        self.scroll = max(0, min(self.scroll, total - self.VISIBLE_ROWS))
+        last = self.scroll + self.VISIBLE_ROWS
+        if total > self.VISIBLE_ROWS:
+            hint = f"{self.scroll + 1}-{last} of {total}, Up/Down to scroll"
+            hint_text = self.font_item.render(hint, True, C.GRAY)
+            screen.blit(hint_text, (self.rect.centerx + 20, self.rect.bottom - 30))
+        for item in self.player.inventory[self.scroll : last]:
+            item_text = self.font_item.render(
+                shop_label(item, item.value // 2), True, C.WHITE
             )  # Sell for half price
             screen.blit(item_text, (self.rect.centerx + 20, y_offset))
 

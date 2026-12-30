@@ -1,74 +1,88 @@
 # combat.py
+"""Combat rules. No drawing or input here, so odds can be shown before acting."""
 import random
+from factories import TUNING
+
+# Hit chance and damage changes for each kind of attack
+HIT_MODIFIERS = {"power": -10, "vicious_bite": -5}
+BITE_MULTIPLIER = 2.5
+
+# Enemy moves with a right answer
+COUNTERED_BY_DEFENDING = ("vicious_bite", "pickpocket", "guilt_trip")
+INTERRUPTED_BY_POWER = ("wind_up", "regrow")
 
 
-def resolve_attack(attacker, defender, attack_type="normal"):
+def attack_odds(attacker, defender, attack_type="normal"):
     """
-    Calculates the outcome of a single attack, now with different attack types.
-    Returns a dictionary with the results.
+    Works out an attack without rolling anything: its hit chance, damage range,
+    and critical hit chance. What the player is shown and what happens both
+    come from here.
     """
-    hit_modifier = 0
-    damage_modifier = 1.0
-    message_prefix = ""
+    rules = TUNING["combat"]
+    weapon = attacker.equipped_weapon
 
-    # Apply modifiers based on the attack type
+    multiplier = 1.0
     if attack_type == "power":
-        hit_modifier = -20  # Power attacks are 20% less likely to hit
-        damage_modifier = 1.5  # Power attacks deal 150% damage
-        message_prefix = "A powerful blow! "
-    # --- Logic for the enemy's special attack ---
+        multiplier = weapon.power_multiplier
     elif attack_type == "vicious_bite":
-        hit_modifier = -40  # Less accurate than a normal hit
-        damage_modifier = 2.5  # But deals massive damage
-        message_prefix = "Vicious Bite! "
+        multiplier = BITE_MULTIPLIER
+    if attacker.health < attacker.max_health * 0.3:
+        multiplier *= 1 + attacker.trait_effect("low_health_damage_boost")
 
-    # 1. Calculate Hit Chance
-    hit_chance = (
-        90
-        + (attacker.get_stat("Dexterity") * 2)
-        - (defender.get_stat("Dexterity"))
-        + hit_modifier
+    hit = (
+        rules["base_hit_chance"]
+        + attacker.get_stat("dexterity") * rules["hit_per_dexterity"]
+        - defender.get_stat("dexterity") * rules["dodge_per_dexterity"]
+        + HIT_MODIFIERS.get(attack_type, 0)
     )
-    if random.randint(1, 100) > hit_chance:
-        return {
-            "type": "miss",
-            "damage": 0,
-            "message": f"{attacker.name} missed!",
-        }
-
-    # 2. Calculate Base Damage
-    min_dmg, max_dmg = attacker.equipped_weapon.base_damage
-    base_damage = random.randint(min_dmg, max_dmg)
-
-    # 3. Add Strength Bonus
-    strength_bonus = attacker.get_stat("Strength") // 2
-    total_damage = base_damage + strength_bonus
-
-    # --- Check for "Brave" trait effect ---
-    if attacker.has_trait("brave") and attacker.health < (attacker.max_health * 0.3):
-        brave_bonus = attacker.genome["brave"].effects["low_health_damage_boost"]
-        total_damage = int(total_damage * (1 + brave_bonus))
-        message_prefix += "Bravely! "
-
-    # Apply the damage modifier for power attacks
-    total_damage = int(total_damage * damage_modifier)
-
-    # 4. Calculate Critical Hit (Power attacks can't also be crits for now, to keep it simple)
+    crit = 0
     if attack_type == "normal":
-        crit_roll_chance = (
-            attacker.equipped_weapon.crit_chance * 100 + attacker.get_stat("luck")
-        )
-        if random.randint(1, 100) <= crit_roll_chance:
-            total_damage = int(total_damage * attacker.equipped_weapon.crit_multiplier)
-            return {
-                "type": "crit",
-                "damage": total_damage,
-                "message": f"Critical Hit! {attacker.name} deals {total_damage} damage!",
-            }
+        crit = round(weapon.crit_chance * 100) + attacker.get_stat("luck")
 
-    # 5. Return a normal (or power) hit
+    # An enemy that has just been countered is wide open
+    if getattr(defender, "off_balance", False):
+        hit = 100
+        multiplier *= rules["counter_multiplier"]
+
+    bonus = attacker.weapon_bonus(weapon) + getattr(attacker, "damage_bonus", 0)
+    low, high = (int((base + bonus) * multiplier) for base in weapon.base_damage)
+    if getattr(defender, "is_guarding", False) and attack_type != "power":
+        block = TUNING["enemy_actions"]["guard_block"]
+        low, high = round(low * (1 - block)), round(high * (1 - block))
+    return {
+        "hit": max(5, min(100, hit)),
+        "low": low,
+        "high": high,
+        "crit": max(0, min(100, crit)),
+    }
+
+
+def resolve_attack(
+    attacker, defender, attack_type="normal", damage=None, always_hits=False
+):
+    """
+    Rolls an attack. Enemies pass the damage they already announced, and never
+    land critical hits, so what the player was shown is what they get.
+    """
+    odds = attack_odds(attacker, defender, attack_type)
+    if not always_hits and random.randint(1, 100) > odds["hit"]:
+        return {"type": "miss", "damage": 0, "message": f"{attacker.name} missed!"}
+
+    announced = damage is not None
+    if not announced:
+        damage = random.randint(odds["low"], odds["high"])
+    if not announced and random.randint(1, 100) <= odds["crit"]:
+        damage = int(damage * attacker.equipped_weapon.crit_multiplier)
+        message = f"Critical hit! {attacker.name} deals {damage} damage!"
+        return {"type": "crit", "damage": damage, "message": message}
     return {
         "type": "hit",
-        "damage": total_damage,
-        "message": f"{message_prefix}{attacker.name} deals {total_damage} damage!",
+        "damage": damage,
+        "message": f"{attacker.name} deals {damage} damage.",
     }
+
+
+def damage_after_defending(player, damage):
+    """What a hit does to a player who is defending."""
+    block = player.trait_effect("defend_block", TUNING["combat"]["defend_block"])
+    return round(damage * (1 - block))

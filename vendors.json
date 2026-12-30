@@ -3,7 +3,11 @@
         "inventory": [
             "healing_potion",
             "healing_potion",
-            "healing_potion"
+            "healing_potion",
+            "broadsword",
+            "twin_daggers",
+            "iron_staff",
+            "lucky_horseshoe"
         ]
     }
 }

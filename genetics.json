@@ -2,49 +2,74 @@
     "strength": {
         "type": "stat",
         "name": "Strength",
-        "min_value": 1,
+        "min_value": 2,
         "max_value": 20
     },
     "dexterity": {
         "type": "stat",
         "name": "Dexterity",
-        "min_value": 1,
+        "min_value": 2,
         "max_value": 20
     },
     "intelligence": {
         "type": "stat",
         "name": "Intelligence",
-        "min_value": 1,
+        "min_value": 2,
         "max_value": 20
     },
     "luck": {
         "type": "stat",
         "name": "Luck",
-        "min_value": 1,
+        "min_value": 2,
         "max_value": 20
     },
     "brave": {
         "type": "trait",
         "name": "Brave",
-        "description": "Deals 25% more damage when below 30% health.",
+        "description": "+50% damage below 30% health. Cannot flee.",
         "effects": {
-            "low_health_damage_boost": 0.25
-        }
+            "low_health_damage_boost": 0.5,
+            "cannot_flee": true
+        },
+        "dominant": true
     },
     "avaricious": {
         "type": "trait",
         "name": "Avaricious",
-        "description": "Finds 10% more gold.",
+        "description": "Double gold. Won't leave a room while anything in it is alive.",
         "effects": {
-            "gold_find_modifier": 0.10
-        }
+            "gold_find_modifier": 1.0,
+            "must_clear_rooms": true
+        },
+        "dominant": true
     },
     "cautious": {
         "type": "trait",
         "name": "Cautious",
-        "description": "Takes 15% less damage when defending.",
+        "description": "Defend blocks 80%. Power Attack costs 1 more stamina.",
         "effects": {
-            "defend_damage_reduction": 0.15
+            "defend_block": 0.8,
+            "power_cost": 1
+        },
+        "dominant": true
+    },
+    "bloodthirsty": {
+        "type": "trait",
+        "name": "Bloodthirsty",
+        "dominant": false,
+        "description": "Heals 20% of damage dealt. Potions do nothing.",
+        "effects": {
+            "life_steal": 0.2,
+            "potions_useless": true
+        }
+    },
+    "second_sight": {
+        "type": "trait",
+        "name": "Second Sight",
+        "dominant": false,
+        "description": "Sees two enemy moves ahead. 15% less max health.",
+        "effects": {
+            "max_health_modifier": -0.15
         }
     }
 }

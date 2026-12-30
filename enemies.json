@@ -44,7 +44,10 @@
         "item_id": "rusty_dagger",
         "drop_chance": 0.1
       }
-    ]
+    ],
+    "special_actions": {
+      "pickpocket": 0.4
+    }
   },
   "orc": {
     "name": "Orc",
@@ -87,6 +90,218 @@
         "item_id": "crude_axe",
         "drop_chance": 0.05
       }
+    ],
+    "special_actions": {
+      "wind_up": 0.4
+    }
+  },
+  "skeleton": {
+    "name": "Skeleton",
+    "color": [
+      230,
+      230,
+      210
+    ],
+    "health_range": [
+      40,
+      50
+    ],
+    "stats": {
+      "Strength": [
+        4,
+        6
+      ],
+      "Dexterity": [
+        3,
+        5
+      ]
+    },
+    "speed_range": [
+      1.5,
+      1.9
+    ],
+    "sight_radius": 220,
+    "gold_drop_range": [
+      10,
+      25
+    ],
+    "weapon": "crude_axe",
+    "special_actions": {
+      "guard": 0.45
+    },
+    "item_drops": [
+      {
+        "item_id": "healing_potion",
+        "drop_chance": 0.1
+      },
+      {
+        "item_id": "iron_staff",
+        "drop_chance": 0.04
+      }
     ]
+  },
+  "mould": {
+    "name": "Ambitious Mould",
+    "color": [
+      120,
+      170,
+      60
+    ],
+    "health_range": [
+      45,
+      60
+    ],
+    "stats": {
+      "Strength": [
+        4,
+        6
+      ],
+      "Dexterity": [
+        1,
+        1
+      ]
+    },
+    "speed_range": [
+      0.6,
+      0.9
+    ],
+    "sight_radius": 150,
+    "gold_drop_range": [
+      5,
+      20
+    ],
+    "weapon": "spores",
+    "special_actions": {
+      "regrow": 0.4
+    },
+    "item_drops": [
+      {
+        "item_id": "healing_potion",
+        "drop_chance": 0.3
+      }
+    ]
+  },
+  "ancestor": {
+    "name": "Disappointed Ancestor",
+    "color": [
+      170,
+      200,
+      230
+    ],
+    "health_range": [
+      28,
+      36
+    ],
+    "stats": {
+      "Strength": [
+        2,
+        4
+      ],
+      "Dexterity": [
+        8,
+        11
+      ]
+    },
+    "speed_range": [
+      1.8,
+      2.2
+    ],
+    "sight_radius": 280,
+    "gold_drop_range": [
+      0,
+      10
+    ],
+    "weapon": "disappointment",
+    "special_actions": {
+      "guilt_trip": 0.4
+    },
+    "item_drops": [
+      {
+        "item_id": "healing_potion",
+        "drop_chance": 0.1
+      },
+      {
+        "item_id": "lucky_horseshoe",
+        "drop_chance": 0.05
+      }
+    ]
+  },
+  "warden": {
+    "name": "Warden",
+    "boss": true,
+    "color": [
+      190,
+      90,
+      220
+    ],
+    "health_range": [
+      230,
+      230
+    ],
+    "stats": {
+      "Strength": [
+        12,
+        12
+      ],
+      "Dexterity": [
+        7,
+        7
+      ]
+    },
+    "speed_range": [
+      1.5,
+      1.5
+    ],
+    "sight_radius": 250,
+    "gold_drop_range": [
+      100,
+      100
+    ],
+    "weapon": "crude_axe",
+    "item_drops": [],
+    "special_actions": {
+      "wind_up": 0.3,
+      "guard": 0.25
+    }
+  },
+  "curse": {
+    "name": "Curse",
+    "boss": true,
+    "color": [
+      220,
+      60,
+      120
+    ],
+    "health_range": [
+      230,
+      230
+    ],
+    "stats": {
+      "Strength": [
+        12,
+        12
+      ],
+      "Dexterity": [
+        7,
+        7
+      ]
+    },
+    "speed_range": [
+      1.5,
+      1.5
+    ],
+    "sight_radius": 250,
+    "gold_drop_range": [
+      100,
+      100
+    ],
+    "weapon": "crude_axe",
+    "item_drops": [],
+    "special_actions": {
+      "wind_up": 0.25,
+      "guilt_trip": 0.2,
+      "guard": 0.15,
+      "regrow": 0.1
+    }
   }
 }

@@ -1,5 +1,7 @@
 # gamemap.py
 import random
+from events import EVENTS
+from factories import TUNING
 from room import Room
 
 
@@ -17,6 +19,7 @@ class GameMap:
         max_rooms=None,
         entry_direction=None,
         map_data=None,
+        depth=1,
     ):
         """
         Args:
@@ -28,6 +31,7 @@ class GameMap:
         """
         self.screen_width = screen_width
         self.screen_height = screen_height
+        self.depth = depth
         self.rooms = {}
         self.explored_rooms = set()
 
@@ -39,7 +43,10 @@ class GameMap:
             for coords_str, room_data in map_data["rooms"].items():
                 coords = tuple(map(int, coords_str.strip("()").split(",")))
                 self.rooms[coords] = Room(
-                    screen_width, screen_height, saved_enemies=room_data["enemies"]
+                    screen_width,
+                    screen_height,
+                    saved_enemies=room_data["enemies"],
+                    event_id=room_data.get("event"),
                 )
             self.explored_rooms = {
                 tuple(coords) for coords in map_data["explored_rooms"]
@@ -50,6 +57,15 @@ class GameMap:
             self.entry_direction = entry_direction
             self.current_room_coords = (0, 0)
             self._generate_dungeon()
+
+    def _new_room(self, room_type="dungeon", event_id=None):
+        return Room(
+            self.screen_width,
+            self.screen_height,
+            room_type,
+            depth=self.depth,
+            event_id=event_id,
+        )
 
     def _generate_dungeon(self):
         """
@@ -71,7 +87,7 @@ class GameMap:
 
         # Create the starting room
         digger_x, digger_y = 0, 0
-        self.rooms[(digger_x, digger_y)] = Room(self.screen_width, self.screen_height)
+        self.rooms[(digger_x, digger_y)] = self._new_room()
         self.explored_rooms.add((digger_x, digger_y))
         num_rooms_created = 1
 
@@ -80,7 +96,7 @@ class GameMap:
         first_step = opposite_map[self.entry_direction]
         digger_x += first_step[0]
         digger_y += first_step[1]
-        self.rooms[(digger_x, digger_y)] = Room(self.screen_width, self.screen_height)
+        self.rooms[(digger_x, digger_y)] = self._new_room()
         num_rooms_created += 1
         print(f"Created entrance corridor at ({digger_x}, {digger_y})")
 
@@ -96,10 +112,21 @@ class GameMap:
                 continue
 
             if (new_x, new_y) not in self.rooms:
-                self.rooms[(new_x, new_y)] = Room(self.screen_width, self.screen_height)
+                self.rooms[(new_x, new_y)] = self._new_room()
                 num_rooms_created += 1
 
             digger_x, digger_y = new_x, new_y
+
+        # The Warden waits in the room furthest from the entrance
+        warden_coords = max(self.rooms, key=lambda c: abs(c[0]) + abs(c[1]))
+        self.rooms[warden_coords] = self._new_room("warden")
+
+        # Some of the other rooms hold an event instead of a fight
+        others = [c for c in self.rooms if c not in ((0, 0), warden_coords)]
+        count = min(TUNING["rooms"]["events_per_dungeon"], len(others))
+        event_ids = random.sample(list(EVENTS), count)
+        for coords, event_id in zip(random.sample(others, count), event_ids):
+            self.rooms[coords] = self._new_room("event", event_id)
 
         print(
             f"--- Dungeon generation complete! Created a dungeon with {self.num_rooms} rooms ---"
@@ -122,6 +149,9 @@ class GameMap:
             return self.get_current_room()
 
         return None
+
+    def count_cleared_rooms(self):
+        return sum(room.is_cleared for room in self.rooms.values())
 
     def to_dict(self):
         """Converts the entire map state to a dictionary."""
