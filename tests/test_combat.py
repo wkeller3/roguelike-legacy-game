@@ -6,8 +6,12 @@ import pygame
 
 import combat_ui
 from combat import attack_odds, resolve_attack
-from factories import ITEM_TEMPLATES
-from tests.helpers import GameTestCase, key
+from factories import GENE_TEMPLATES, ITEM_TEMPLATES, create_enemy
+from gamemap import GameMap
+from gene import make_trait
+from states import create_state
+from tests.helpers import GameTestCase, key, make_hero
+from trait_moves import TRAIT_MOVES
 
 
 class CombatRuleTests(GameTestCase):
@@ -111,17 +115,118 @@ class CombatRuleTests(GameTestCase):
         self.assertTrue(any(f"+{healed} health" in m for m in self.combat.combat_log))
 
     def test_every_situation_can_be_drawn_and_fits(self):
-        font = pygame.font.Font(None, 22)
+        fonts = combat_ui.CombatFonts()
         self.player.inventory = [
             ITEM_TEMPLATES["healing_potion"],
             ITEM_TEMPLATES["kitchen_knife"],
         ]
+        for trait_id in ("cautious", "bloodthirsty", "second_sight"):
+            self.player.genome[trait_id] = make_trait(GENE_TEMPLATES[trait_id], 2)
         self.player.health = 20
+        self.combat.enemies = [
+            create_enemy(t, 0, 0) for t in ("ancestor", "orc", "orc")
+        ]
+        width = combat_ui.card_rects(3)[0].width - 18
+        for enemy in self.combat.enemies:
+            self.assertLessEqual(fonts.small.size(enemy.name)[0], width)
         for action in combat_ui.LABELS:
-            self.enemy.next_action = action
+            for enemy in self.combat.enemies:
+                enemy.next_action = action
             self.combat.draw(self.game.virtual_screen)
-            description = combat_ui.describe(self.enemy, 100)
-            self.assertLessEqual(len(combat_ui.wrap_text(description, font, 350)), 2)
-            for label, effect, _, _ in combat_ui.build_menu(self.combat):
-                right = combat_ui.MENU_X + 30 + font.size(effect)[0]
-                self.assertLessEqual(right, 800, f"{label}: {effect}")
+            text = combat_ui.describe(self.combat.active_enemy, 100)
+            lines = combat_ui.wrap_text(text, fonts.small, width)
+            self.assertLessEqual(len(lines), 5)
+            menu = combat_ui.build_menu(self.combat)
+            self.assertLessEqual(len(menu), 2 * combat_ui.MENU_ROWS)
+            for label, effect, _ in menu:
+                size = fonts.small.size(effect)[0]
+                self.assertLessEqual(size, combat_ui.MENU_COLUMN - 28, effect)
+
+
+class GroupFightTests(GameTestCase):
+    def setUp(self):
+        super().setUp()
+        self.player = self.game.context.player
+        self.player.max_health = self.player.health = 200
+        self.game.context.game_map = GameMap(800, 600, 6, 8, "WEST")
+        self.room = self.game.context.game_map.get_current_room()
+        for enemy in list(self.room.enemies):
+            enemy.kill()
+        for kind in ("orc", "goblin"):
+            enemy = create_enemy(kind, 400, 300)
+            self.room.enemies.add(enemy)
+        self.game.context.active_enemy = next(iter(self.room.enemies))
+        self.combat = create_state("COMBAT", self.game)
+        for enemy in self.combat.enemies:
+            enemy.next_action, enemy.next_damage = "normal", 10
+
+    def finish_enemy_turn(self):
+        while self.combat.current_turn == "ENEMY":
+            self.combat.update(0)
+
+    def add_trait(self, trait_id):
+        self.player.genome[trait_id] = make_trait(GENE_TEMPLATES[trait_id], 2)
+
+    def test_everyone_in_the_room_fights(self):
+        self.assertEqual(len(self.combat.enemies), 2)
+        with mock.patch("combat.random.randint", side_effect=lambda low, high: low):
+            self.combat.handle_events(key(pygame.K_3))
+            self.finish_enemy_turn()
+        self.assertEqual(self.player.health, 190)  # Two blocked hits of 5
+
+    def test_aiming_picks_the_target(self):
+        first, second = self.combat.enemies
+        self.combat.handle_events(key(pygame.K_RIGHT))
+        self.assertIs(self.combat.active_enemy, second)
+        self.combat.handle_events(key(pygame.K_RIGHT))
+        self.assertIs(self.combat.active_enemy, first)
+
+    def test_fight_goes_on_until_everyone_is_down(self):
+        self.combat.enemies[0].health = 0
+        self.combat.update(0)
+        self.assertEqual((self.combat.phase, len(self.combat.enemies)), ("ACTIVE", 1))
+        self.combat.enemies[0].health = 0
+        self.combat.update(0)
+        self.assertEqual(self.combat.phase, "VICTORY")
+        self.assertTrue(self.room.is_cleared)
+
+    def test_trait_moves_work_once_per_fight(self):
+        for enemy in self.combat.enemies:
+            enemy.health = enemy.max_health = 5000
+        self.player.gold = 1000
+        for trait_id in TRAIT_MOVES:
+            self.player.genome = make_hero().genome
+            self.add_trait(trait_id)
+            self.combat.current_turn = "PLAYER"
+            self.combat.handle_events(key(pygame.K_7))
+            self.assertEqual(self.combat.current_turn, "ENEMY", trait_id)
+            self.finish_enemy_turn()
+            self.combat.handle_events(key(pygame.K_7))
+            self.assertEqual(self.combat.current_turn, "PLAYER", trait_id)
+            self.combat.draw(self.game.virtual_screen)
+
+    def test_reckless_charge_hits_everyone(self):
+        self.add_trait("brave")
+        before = [e.health for e in self.combat.enemies]
+        self.combat.handle_events(key(pygame.K_7))
+        after = [e.health for e in self.combat.enemies]
+        self.assertTrue(all(b > a for b, a in zip(before, after)))
+
+    def test_foresee_avoids_everything(self):
+        self.add_trait("second_sight")
+        self.combat.handle_events(key(pygame.K_7))
+        self.finish_enemy_turn()
+        self.assertEqual(self.player.health, 200)
+        self.assertTrue(all(e.off_balance for e in self.combat.enemies))
+
+    def test_bribe_removes_one_enemy_but_never_a_boss(self):
+        self.add_trait("avaricious")
+        self.player.gold = 30
+        self.combat.handle_events(key(pygame.K_7))
+        self.assertEqual((len(self.combat.enemies), self.player.gold), (1, 0))
+        self.player.gold = 999
+        self.combat.used_moves.clear()
+        self.combat.enemies = [create_enemy("warden", 0, 0)]
+        self.combat.current_turn = "PLAYER"
+        self.combat.handle_events(key(pygame.K_7))
+        self.assertEqual(self.player.gold, 999)

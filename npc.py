@@ -66,26 +66,19 @@ class NPC(pygame.sprite.Sprite):
             copies = 1 if trait.dominant else random.randint(1, 2)
             self.genome[trait.gene_id] = make_trait(trait, copies)
 
-    def give_gift(self, item):
-        """
-        Player gives an item to the NPC. Returns a tuple (accepted: bool, delta_relationship: int).
-        Simple logic: higher value items increase relationship more; some items get special bonus.
-        """
-        # Basic value-based relationship bump
-        value = getattr(item, "value", 1)
-        base_bump = min(20, max(1, value // 10))
-
-        # NPC type / trait hooks could modify the bump. Keep simple for now.
+    def gift_value(self, item):
+        """How much fondness a gift is worth, before a little luck."""
+        value = min(20, max(1, item.value // 10))
         if item.item_id == "healing_potion":
-            base_bump += 2  # people like potions
+            value += 2  # people like potions
         if item.item_id == self.wants:
-            base_bump += TUNING["courtship"]["wanted_gift_bonus"]
+            value += TUNING["courtship"]["wanted_gift_bonus"]
+        return value
 
-        # Random small variance
-        delta = base_bump + random.randint(-1, 2)
-        self.relationship = max(0, min(100, self.relationship + delta))
-
-        # NPC accepts the gift (could add rejection logic later)
+    def give_gift(self, item):
+        """Accepts a gift. Returns (accepted, change in relationship)."""
+        delta = max(0, self.gift_value(item) + random.randint(-1, 2))
+        self.relationship = min(100, self.relationship + delta)
         return True, delta
 
     def can_receive_proposal(self):

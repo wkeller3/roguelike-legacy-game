@@ -11,11 +11,9 @@ import pygame
 
 import constants as C
 import main
-import states
-from combat import resolve_attack
 from factories import GENE_TEMPLATES, ITEM_TEMPLATES, create_enemy
 from gamemap import GameMap
-from gene import genome_from_dict, genome_to_dict
+from gene import genome_from_dict
 from hero import Hero
 from states import create_state
 

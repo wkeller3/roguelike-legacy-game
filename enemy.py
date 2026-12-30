@@ -34,9 +34,11 @@ class Enemy(BaseEntity):
         # Stats with random variation
         scaling = TUNING["depths"][depth - 1]
         self.depth = depth
-        self.damage_bonus = scaling["damage"]
+        self.is_boss = template_data.get("boss", False)
+        prefix = "boss_" if self.is_boss else ""
+        self.damage_bonus = scaling[prefix + "damage"]
         base_health = random.randint(*template_data["health_range"])
-        self.health = int(base_health * scaling["health"])
+        self.health = int(base_health * scaling[prefix + "health"])
         self.max_health = self.health
         # Populate genome from template
         stat_template = template_data.get("stats", {})
@@ -59,7 +61,6 @@ class Enemy(BaseEntity):
         self.special_actions = template_data.get("special_actions", {})
         self.stolen_gold = 0
         self.plan_combat()
-        self.is_boss = template_data.get("boss", False)
         self.wander_direction = self.get_random_direction()
         self.wander_timer = 0
         self.wander_duration = random.randint(60, 180)

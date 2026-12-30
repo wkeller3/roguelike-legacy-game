@@ -8,7 +8,11 @@ from gamemap import GameMap
 from gene import StatGene, genome_from_dict
 from ui_elements import Button
 from states import STATE_MAP, create_state
-import legacy_states  # noqa: F401  (registers the family screens)
+
+# Imported for their side effect: each adds its screens to STATE_MAP
+import choice_states  # noqa: F401
+import combat_state  # noqa: F401
+import legacy_states  # noqa: F401
 from hero import Hero
 from game_context import GameContext
 
@@ -121,7 +125,7 @@ class Game:
                 450, weapon_y_start + i * 60, 320, 50
             )
         data["ui_elements"]["done_button"] = Button(
-            C.INTERNAL_WIDTH / 2 - 100,
+            100,
             C.INTERNAL_HEIGHT - 80,
             200,
             50,

@@ -25,11 +25,25 @@ Finished. Regression tests are in `tests/test_phase1.py`.
 - [x] A trick for every enemy, and a weapon for every stat, so an heir's genes change how they fight
 - [x] First playtest fixes (William): show what every move does, counters that pay off, potions and weapon swaps in fights, 3 Seals instead of 1
 
-Content is now frozen until the gate passes.
+- [x] Second playtest fixes (William): fight the whole room at once, trait moves, event rooms, gift menu, corner minimap
+
+Content is now frozen until the gate passes, except for fixes to problems found in playtests.
 
 First playtest: combat was unclear and not much fun, and the game was won easily in generation 2.
 
-Balance check with a simulated player that uses counters, 80 sagas each: a patient one won 28%, always in generation 7; one that rushes every boss won 1%.
+Second playtest: too quick, with too much running around and button mashing.
+
+Balance check with simulated players, 200 sagas each: a patient one that uses counters won about 28%, mostly in generations 4-7; one that rushes every boss won 7%.
+
+Chance of clearing four ordinary rooms, then the same plus the boss (60 tries each, so roughly +/-12 points):
+
+| Depth | Only Attack | Power Attack when possible | Uses counters |
+|---|---|---|---|
+| 1 | 73%, 0% | 80%, 0% | 88%, 58% |
+| 2 | 85%, 0% | 98%, 2% | 100%, 45% |
+| 3 | 43%, 0% | 58%, 0% | 62%, 13% |
+
+Mashing still gets through most ordinary rooms at depths 1 and 2. Watch for this in playtests.
 
 **Gate:** watch 5 people play without helping them. Move on if at least 3:
 - hesitate or talk aloud at the heir screen,

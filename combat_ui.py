@@ -10,11 +10,25 @@ from combat import (
 )
 from enemy_actions import LABELS, describe
 from legacy_ui import draw_centered
+from trait_moves import moves_for
 from ui_elements import wrap_text
 
-PANEL_TOP = 335
-MENU_X = 385
-LOG_WIDTH = MENU_X - 40
+LOG_TOP = 292
+LOG_LINES = 4
+MENU_TOP = 386
+MENU_ROW = 42
+MENU_ROWS = 5
+MENU_COLUMN = 392
+CARDS_LEFT = 285
+UNAVAILABLE = (95, 95, 95)
+
+
+class CombatFonts:
+    def __init__(self):
+        self.small = pygame.font.Font(None, 19)
+        self.text = pygame.font.Font(None, C.FONT_SIZE_LOG)
+        self.label = pygame.font.Font(None, 25)
+        self.title = pygame.font.Font(None, C.FONT_SIZE_TITLE)
 
 
 def describe_attack(combat, kind):
@@ -25,59 +39,76 @@ def describe_attack(combat, kind):
     return text
 
 
-def build_menu(combat):
-    """Returns (label, effect, is_available, is_recommended) for each move."""
-    player, enemy = combat.player, combat.active_enemy
-    action = enemy.next_action
-    cost = player.power_attack_cost
+def _describe_defend(combat):
+    attackers = [
+        e for e in combat.enemies if e.next_action in ("normal", "vicious_bite")
+    ]
+    parts = []
+    if attackers:
+        full = sum(e.next_damage for e in attackers)
+        reduced = sum(
+            damage_after_defending(combat.player, e.next_damage) for e in attackers
+        )
+        parts.append(f"Take up to {reduced}, not {full}")
+    countered = sum(e.next_action in COUNTERED_BY_DEFENDING for e in combat.enemies)
+    if countered:
+        parts.append(f"counters {countered}")
+    parts.append("+2 stamina")
+    text = ", ".join(parts)
+    return text[0].upper() + text[1:]
 
-    power_text = describe_attack(combat, "power")
-    interrupts = action in INTERRUPTED_BY_POWER
-    if interrupts:
-        power_text += ". Interrupts!"
 
-    counters = action in COUNTERED_BY_DEFENDING
-    if action in ("normal", "vicious_bite"):
-        reduced = damage_after_defending(player, enemy.next_damage)
-        defend_text = f"Take {reduced} instead of {enemy.next_damage}. +2 stamina"
-    else:
-        defend_text = "+2 stamina"
-    if counters:
-        defend_text += ". Counters!"
-
+def _describe_potion(combat):
     potion = combat.find_potion()
-    potion_text = "None left"
-    if potion and player.trait_effect("potions_useless"):
-        potion_text = "Bloodthirsty: potions do nothing"
-    elif potion:
-        potion_text = f"+{combat.potion_healing(potion)} health. Uses your turn"
+    if potion and combat.player.trait_effect("potions_useless"):
+        return "Bloodthirsty: potions do nothing"
+    if potion:
+        return f"+{combat.potion_healing(potion)} health. Uses your turn"
+    return "None left"
 
+
+def _describe_swap(combat):
     weapon = combat.next_weapon()
-    swap_text = "No other weapon"
-    if weapon:
-        bonus = player.weapon_bonus(weapon)
-        low, high = (base + bonus for base in weapon.base_damage)
-        swap_text = f"To {weapon.name}, {low}-{high}. 1 stamina, free turn"
+    if not weapon:
+        return "No other weapon"
+    bonus = combat.player.weapon_bonus(weapon)
+    low, high = (base + bonus for base in weapon.base_damage)
+    return f"To {weapon.name}, {low}-{high}. 1 stamina, free turn"
 
+
+def build_menu(combat):
+    """Returns (label, effect, is_available) for each move, in key order."""
+    player = combat.player
+    cost = player.power_attack_cost
+    power_text = describe_attack(combat, "power")
+    if combat.active_enemy.next_action in INTERRUPTED_BY_POWER:
+        power_text += ". Interrupts"
     can_flee = not player.trait_effect("cannot_flee")
-    flee_text = "Enemy moves first, then heals up while you're gone"
-    return [
-        ("[1] Attack", describe_attack(combat, "normal"), True, False),
+    flee_text = "They move first, then heal up while you're gone"
+    menu = [
+        ("Attack", describe_attack(combat, "normal"), True),
+        (f"Power Attack ({cost} stamina)", power_text, combat.stamina >= cost),
+        ("Defend", _describe_defend(combat), True),
         (
-            f"[2] Power Attack ({cost} stamina)",
-            power_text,
-            combat.stamina >= cost,
-            interrupts or enemy.is_guarding,
-        ),
-        ("[3] Defend", defend_text, True, counters),
-        (
-            f"[4] Potion (have {combat.count_potions()})",
-            potion_text,
+            f"Potion (have {combat.count_potions()})",
+            _describe_potion(combat),
             combat.can_drink(),
-            False,
         ),
-        ("[5] Swap weapon", swap_text, bool(weapon) and combat.stamina >= 1, False),
-        ("[6] Flee", flee_text if can_flee else "Too brave", can_flee, False),
+        (
+            "Swap weapon",
+            _describe_swap(combat),
+            bool(combat.next_weapon()) and combat.stamina >= 1,
+        ),
+        ("Flee", flee_text if can_flee else "Too brave", can_flee),
+    ]
+    for trait_id, move in moves_for(player):
+        used = trait_id in combat.used_moves
+        effect = "Used. Once per fight" if used else move.describe(combat)
+        available = combat.can_use_trait_move(trait_id, move)
+        menu.append((f"{move.name} (once)", effect, available))
+    return [
+        (f"[{i + 1}] {label}", effect, available)
+        for i, (label, effect, available) in enumerate(menu)
     ]
 
 
@@ -86,88 +117,120 @@ def draw_bar(screen, font, rect, value, maximum, color, label):
     filled = rect.copy()
     filled.width = int(rect.width * max(0, value) / max(1, maximum))
     pygame.draw.rect(screen, color, filled)
-    text = font.render(f"{label} {value}/{maximum}", True, C.BLACK)
+    text = font.render(f"{label}{value}/{maximum}", True, C.BLACK)
     screen.blit(text, text.get_rect(center=rect.center))
 
 
-def draw_combatants(screen, combat, font, font_big):
-    player, enemy = combat.player, combat.active_enemy
-    weapon = player.equipped_weapon
-    screen.blit(font_big.render(player.first_name, True, C.WHITE), (20, 15))
-    bar = pygame.Rect(20, 45, 250, 22)
-    draw_bar(screen, font, bar, player.health, player.max_health, C.GREEN, "Health")
-    bar = pygame.Rect(20, 72, 250, 22)
-    draw_bar(screen, font, bar, combat.stamina, player.max_stamina, C.BLUE, "Stamina")
-    screen.blit(font.render(weapon.name, True, C.GRAY), (20, 100))
-    screen.blit(font.render(f"Gold {player.gold}", True, C.GOLD), (20, 122))
-
-    x = C.INTERNAL_WIDTH - 390
-    if combat.phase != "ACTIVE":
-        return
-    screen.blit(font_big.render(enemy.name, True, C.WHITE), (x, 15))
-    bar = pygame.Rect(x, 45, 370, 22)
-    draw_bar(screen, font, bar, enemy.health, enemy.max_health, C.RED, "Health")
-    y = 74
-    for active, text in (
-        (enemy.is_guarding, "GUARDING: only Power Attack gets through"),
-        (enemy.off_balance, "OFF BALANCE: your next attack can't miss, +50%"),
-    ):
-        if active:
-            screen.blit(font.render(text, True, C.GOLD), (x, y))
-            y += 22
-
-    box = pygame.Rect(x, y + 4, 370, 84)
-    pygame.draw.rect(screen, (45, 25, 25), box)
-    pygame.draw.rect(screen, C.RED, box, 1)
-    title = font_big.render(f"Next: {LABELS[enemy.next_action]}", True, C.YELLOW)
-    screen.blit(title, (x + 10, box.y + 8))
-    odds = attack_odds(enemy, player, enemy.next_action)
-    lines = wrap_text(describe(enemy, odds["hit"]), font, box.width - 20)
-    for i, line in enumerate(lines[:2]):
-        screen.blit(font.render(line, True, C.WHITE), (x + 10, box.y + 36 + i * 20))
-    if player.has_trait("second_sight"):
-        then = f"Then: {LABELS[enemy.following_action]}"
-        screen.blit(font.render(then, True, C.GRAY), (x, box.bottom + 5))
+def draw_hero(screen, combat, fonts):
+    player = combat.player
+    screen.blit(fonts.label.render(player.first_name, True, C.WHITE), (20, 12))
+    bar = pygame.Rect(20, 38, 240, 22)
+    draw_bar(
+        screen, fonts.text, bar, player.health, player.max_health, C.GREEN, "Health "
+    )
+    bar = pygame.Rect(20, 65, 240, 22)
+    draw_bar(
+        screen,
+        fonts.text,
+        bar,
+        combat.stamina,
+        player.max_stamina,
+        C.BLUE,
+        "Stamina ",
+    )
+    traits = [g.name for g in player.get_trait_genes() if g.is_expressed]
+    lines = [
+        (player.equipped_weapon.name, C.GRAY),
+        (f"Gold {player.gold}", C.GOLD),
+        (", ".join(traits), C.YELLOW),
+    ]
+    for i, (line, color) in enumerate(lines):
+        screen.blit(fonts.text.render(line, True, color), (20, 95 + i * 21))
+    sprite = pygame.transform.scale(player.image, (80, 80))
+    screen.blit(sprite, (100, 185))
 
 
-def draw_log(screen, combat, font):
+def card_rects(count):
+    """Where each enemy's card goes: fewer enemies get wider cards."""
+    space = C.INTERNAL_WIDTH - CARDS_LEFT - 5
+    width = space // count - 5
+    return [
+        pygame.Rect(CARDS_LEFT + i * (width + 5), 5, width, 280) for i in range(count)
+    ]
+
+
+def draw_enemy(screen, combat, enemy, rect, fonts):
+    is_target = enemy is combat.active_enemy
+    pygame.draw.rect(screen, (45, 25, 25) if is_target else (28, 20, 22), rect)
+    border = C.WHITE if is_target else (90, 60, 60)
+    pygame.draw.rect(screen, border, rect, 3 if is_target else 1)
+    x, width = rect.x + 9, rect.width - 18
+
+    fits = fonts.text.size(enemy.name)[0] <= width
+    name_font = fonts.text if fits else fonts.small
+    screen.blit(name_font.render(enemy.name, True, C.WHITE), (x, rect.y + 8))
+    bar = pygame.Rect(x, rect.y + 28, width, 18)
+    draw_bar(screen, fonts.small, bar, enemy.health, enemy.max_health, C.RED, "")
+
+    y = rect.y + 54
+    label = fonts.text.render(f"Next: {LABELS[enemy.next_action]}", True, C.YELLOW)
+    screen.blit(label, (x, y))
+    y += 20
+    odds = attack_odds(enemy, combat.player, enemy.next_action)
+    for line in wrap_text(describe(enemy, odds["hit"]), fonts.small, width):
+        screen.blit(fonts.small.render(line, True, C.WHITE), (x, y))
+        y += 16
+    status = []
+    if enemy.is_guarding:
+        status.append("GUARDING")
+    if enemy.off_balance:
+        status.append("OFF BALANCE")
+    if combat.player.has_trait("second_sight"):
+        status.append(f"Then: {LABELS[enemy.following_action]}")
+    for line in status:
+        screen.blit(fonts.small.render(line, True, C.GOLD), (x, y + 2))
+        y += 16
+    sprite = pygame.transform.scale(enemy.image, (74, 74))
+    screen.blit(sprite, sprite.get_rect(midbottom=(rect.centerx, rect.bottom - 6)))
+
+
+def draw_log(screen, combat, fonts):
     """The latest messages, newest at the bottom."""
     lines = []
-    for message in combat.combat_log[-8:]:
-        lines.append([])
-        lines[-1] = wrap_text(message, font, LOG_WIDTH)
-    newest = len(lines) - 1
-    flat = [(text, i == newest) for i, group in enumerate(lines) for text in group]
-    for i, (text, is_new) in enumerate(flat[-11:]):
-        color = C.WHITE if is_new else C.GRAY
-        screen.blit(font.render(text, True, color), (20, PANEL_TOP + 12 + i * 22))
+    for message in combat.combat_log[-10:]:
+        lines += wrap_text(message, fonts.text, C.INTERNAL_WIDTH - 40)
+    # Results of a win can run long, and there is no menu to leave room for
+    count = 12 if combat.phase == "VICTORY" else LOG_LINES
+    for i, text in enumerate(lines[-count:]):
+        is_last = i == min(count, len(lines)) - 1
+        color = C.WHITE if is_last else C.GRAY
+        screen.blit(fonts.text.render(text, True, color), (20, LOG_TOP + i * 22))
 
 
-def draw_menu(screen, combat, font, font_big):
-    y = PANEL_TOP + 10
-    for label, effect, available, recommended in build_menu(combat):
-        color = C.WHITE if available else (95, 95, 95)
-        if available and recommended:
-            color = C.GOLD
-        screen.blit(font_big.render(label, True, color), (MENU_X, y))
-        effect_color = C.GRAY if available else (95, 95, 95)
-        screen.blit(font.render(effect, True, effect_color), (MENU_X + 30, y + 20))
-        y += 42
+def draw_menu(screen, combat, fonts):
+    for i, (label, effect, available) in enumerate(build_menu(combat)):
+        x = 15 + (i // MENU_ROWS) * MENU_COLUMN
+        y = MENU_TOP + (i % MENU_ROWS) * MENU_ROW
+        color = C.WHITE if available else UNAVAILABLE
+        screen.blit(fonts.label.render(label, True, color), (x, y))
+        effect_color = C.GRAY if available else UNAVAILABLE
+        screen.blit(fonts.small.render(effect, True, effect_color), (x + 28, y + 19))
+    if len(combat.enemies) > 1:
+        hint = fonts.small.render("Left/Right: choose target", True, C.YELLOW)
+        screen.blit(hint, hint.get_rect(bottomright=(790, 595)))
 
 
-def draw_combat(screen, combat, font, font_big, font_title):
+def draw_combat(screen, combat, fonts):
     screen.fill((15, 12, 18))
-    panel = pygame.Rect(0, PANEL_TOP, C.INTERNAL_WIDTH, C.INTERNAL_HEIGHT - PANEL_TOP)
-    pygame.draw.rect(screen, (20, 20, 28), panel)
-    draw_combatants(screen, combat, font, font_big)
-    if combat.phase == "ACTIVE":
-        sprite = pygame.transform.scale(combat.active_enemy.image, (120, 120))
-        screen.blit(sprite, sprite.get_rect(centerx=C.INTERNAL_WIDTH - 205, y=208))
-        hero = pygame.transform.scale(combat.player.image, (80, 80))
-        screen.blit(hero, hero.get_rect(centerx=145, y=230))
-    draw_log(screen, combat, font)
+    panel = pygame.Rect(0, MENU_TOP - 8, C.INTERNAL_WIDTH, C.INTERNAL_HEIGHT)
+    pygame.draw.rect(screen, (24, 24, 34), panel)
+    draw_hero(screen, combat, fonts)
+    draw_log(screen, combat, fonts)
     if combat.phase == "VICTORY":
-        draw_centered(screen, font_title, "VICTORY", 200, C.GOLD)
-        draw_centered(screen, font_big, "Press Space to continue", 250)
-    elif combat.current_turn == "PLAYER":
-        draw_menu(screen, combat, font, font_big)
+        draw_centered(screen, fonts.title, "VICTORY", 130, C.GOLD)
+        draw_centered(screen, fonts.label, "Press Space to continue", 180)
+        return
+    for enemy, rect in zip(combat.enemies, card_rects(max(1, len(combat.enemies)))):
+        draw_enemy(screen, combat, enemy, rect, fonts)
+    if combat.current_turn == "PLAYER":
+        draw_menu(screen, combat, fonts)

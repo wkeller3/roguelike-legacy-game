@@ -6,6 +6,7 @@ from unittest import mock
 
 import pygame
 
+import combat_state
 import main
 import states
 from combat import resolve_attack
@@ -52,16 +53,18 @@ class Phase1Tests(GameTestCase):
         combat = self.start_combat()
         enemy, player = combat.active_enemy, self.game.context.player
         enemy.next_action, enemy.following_action = "wind_up", "vicious_bite"
-        combat.current_turn = "ENEMY"
-        combat.update(0)
-        self.assertEqual(combat.current_turn, "PLAYER")
+        combat._end_turn()
+        while combat.current_turn == "ENEMY":
+            combat.update(0)
         self.assertEqual(enemy.next_action, "vicious_bite")
         self.assertEqual(player.health, 100)
         combat.draw(self.game.virtual_screen)
 
         combat.handle_events(key(pygame.K_3))
         hit = {"type": "hit", "damage": 40, "message": "Bite!"}
-        with mock.patch.object(states, "resolve_attack", return_value=hit) as attack:
+        with mock.patch.object(
+            combat_state, "resolve_attack", return_value=hit
+        ) as attack:
             combat.update(0)
         self.assertEqual(attack.call_args.args[2], "vicious_bite")
         self.assertEqual(player.health, 80)

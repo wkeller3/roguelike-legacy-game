@@ -83,8 +83,8 @@ _ACTIONS = {
 }
 
 
-def perform_special(action, combat):
+def perform_special(action, combat, enemy):
     """Carries out a special action. Returns its message, or None for attacks."""
     if action not in _ACTIONS:
         return None
-    return _ACTIONS[action](combat, combat.active_enemy, TUNING["enemy_actions"])
+    return _ACTIONS[action](combat, enemy, TUNING["enemy_actions"])

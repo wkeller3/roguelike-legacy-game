@@ -59,22 +59,32 @@ A feature that serves none of these is out of scope.
 | Cautious | dominant | Defend blocks 80% instead of 50% | Power Attack costs 1 more stamina |
 | Avaricious | dominant | Double gold | Cannot leave a room while enemies in it are alive |
 | Bloodthirsty | recessive | Heal 20% of damage dealt | Potions do nothing |
-| Second Sight | recessive | See enemy intent two turns ahead | -25% max health |
+| Second Sight | recessive | See enemy intent two turns ahead | -15% max health |
 | Curse-touched | recessive | Opens blood doors | Enemies hit you for +15% |
 
-- Status: prototyped, except Curse-touched (needs blood doors) and the 3-trait limit
+- Each trait also gives one move, usable **once per fight**. An heir with several traits gets up to 3 moves:
+  - Brave, **Reckless Charge:** a Power Attack on every enemy that cannot miss. Costs 10% of max health.
+  - Cautious, **Play Dead:** every enemy loses its turn.
+  - Avaricious, **Bribe:** pay one enemy to leave, with no loot. Not bosses.
+  - Bloodthirsty, **Frenzy:** two Power Attacks on one enemy, for no stamina.
+  - Second Sight, **Foresee:** nothing hits you this turn, and every enemy ends up off balance.
+- The founder picks one trait at character creation. Recessive ones start with two copies, so they show.
+- Tuning values: `trait_moves` in `tuning.json`.
+- Status: prototyped, except Curse-touched (needs blood doors) and the 3-trait limit on heirs
 
 ### Combat
-- Principle: **no surprises.** The screen states exactly what each move will do before you choose it, and highlights the move that answers the enemy's.
+- Principle: **no surprises.** The screen states exactly what each move will do before you choose it. It does not say which one is best: the choice is the game.
 - Rules:
-  - Turn-based. The enemy shows its next move and its exact damage. Enemies never land critical hits.
-  - 3 stamina, refills 1 per turn. Clearing a room heals 20% of max health.
+  - You fight **everyone in the room at once**, usually two enemies. Each acts every turn, so you cannot answer them all.
+  - Attacks hit the enemy you aim at. Defend works against all of them.
+  - Turn-based. Every enemy shows its next move and its exact damage. Enemies never land critical hits.
+  - 3 stamina, refills 1 per turn. Clearing a room heals 35% of max health.
   - **Attack:** free.
   - **Power Attack:** 2 stamina, 1.5x damage, 10% less likely to hit. Breaks guards. If it lands, it **interrupts** a wind-up or regrowth and the enemy loses its turn.
   - **Defend:** blocks 50% and gains 1 extra stamina. **Counters** a bite, theft or guilt trip: the enemy is off balance, so the next attack cannot miss and does 1.5x damage.
   - **Potion:** uses the turn.
   - **Swap weapon:** 1 stamina, keeps the turn. Cycles through the bag.
-  - **Flee:** the enemy takes its shown move first, then recovers fully while you are gone.
+  - **Flee:** every enemy takes its shown move first, then they recover fully while you are gone.
 - What each stat does, one job each:
   - Strength: damage and max health
   - Dexterity: hit and dodge chance
@@ -114,10 +124,20 @@ A feature that serves none of these is out of scope.
 
 ### The dungeon
 - Rules:
-  - Full game: 5 depths of 6-8 rooms, new layout every expedition. The prototype has 3. Each depth ends with a **Warden** guarding a Seal.
+  - Full game: 5 depths of 9-11 rooms, new layout every expedition. The prototype has 3. Each depth ends with a **Warden** guarding a Seal.
   - Broken Seals belong to the family. Later generations can start at any depth already opened.
   - Each depth has one camp (heal, or keep the food for an heirloom upgrade) and one optional **blood door**, which only a certain trait can open.
 - Status: prototyped with 3 Seals. Each Seal broken moves the family to a deeper, tougher dungeon and ends the expedition
+
+### Event rooms
+- Rules:
+  - 3 rooms per dungeon hold an odd little choice instead of a fight. Each option shows its cost and its chance, which depends on one stat.
+  - There is always a safe option. Events can hurt but never kill.
+  - Some raise a stat for good by improving the hero's weaker allele, so children born afterwards can inherit it.
+  - A finished event counts as a cleared room.
+- Why: a pause between fights, and another place where an heir's genes matter.
+- Tuning values: `events` in `tuning.json`; the events are in `events.json`.
+- Status: prototyped with 8 events
 
 ### The curse and the ending
 - Rules:

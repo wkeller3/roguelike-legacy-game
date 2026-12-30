@@ -3,6 +3,7 @@
 import pygame
 import constants as C
 from gene import StatGene, TraitGene
+from trait_moves import TRAIT_MOVES
 from ui_elements import wrap_text
 
 LINE_HEIGHT = 20
@@ -36,7 +37,9 @@ def draw_person_card(
         if isinstance(gene, TraitGene):
             if gene.is_expressed:
                 lines.append((gene.name, C.YELLOW))
-                wrapped = wrap_text(gene.description, font, rect.width - 20)
+                move = TRAIT_MOVES[gene.gene_id].name
+                text = f"{gene.description} Move: {move}."
+                wrapped = wrap_text(text, font, rect.width - 20)
                 lines += [(line, C.GRAY) for line in wrapped]
             else:
                 lines.append((f"Carries {gene.name}", C.BLUE))

@@ -67,9 +67,9 @@
         "type": "trait",
         "name": "Second Sight",
         "dominant": false,
-        "description": "Sees two enemy moves ahead. 25% less max health.",
+        "description": "Sees two enemy moves ahead. 15% less max health.",
         "effects": {
-            "max_health_modifier": -0.25
+            "max_health_modifier": -0.15
         }
     }
 }

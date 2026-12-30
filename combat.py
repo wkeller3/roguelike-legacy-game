@@ -57,13 +57,15 @@ def attack_odds(attacker, defender, attack_type="normal"):
     }
 
 
-def resolve_attack(attacker, defender, attack_type="normal", damage=None):
+def resolve_attack(
+    attacker, defender, attack_type="normal", damage=None, always_hits=False
+):
     """
     Rolls an attack. Enemies pass the damage they already announced, and never
     land critical hits, so what the player was shown is what they get.
     """
     odds = attack_odds(attacker, defender, attack_type)
-    if random.randint(1, 100) > odds["hit"]:
+    if not always_hits and random.randint(1, 100) > odds["hit"]:
         return {"type": "miss", "damage": 0, "message": f"{attacker.name} missed!"}
 
     announced = damage is not None

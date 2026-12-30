@@ -1,7 +1,7 @@
 # factories.py
 import json
 from item import Item, Weapon, Consumable
-from gene import Gene, StatGene, TraitGene, CosmeticGene
+from gene import StatGene, TraitGene
 
 # --- Load all weapon, enemy, and item data at startup ---
 with open("items.json", "r") as f:

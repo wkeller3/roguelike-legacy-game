@@ -5,7 +5,7 @@ from unittest import mock
 import pygame
 
 import main
-from factories import GENE_TEMPLATES, ITEM_TEMPLATES, TUNING, create_enemy
+from factories import GENE_TEMPLATES, ITEM_TEMPLATES, TUNING
 from gamemap import GameMap
 from gene import breed_genomes, make_stat, make_trait
 from states import create_state
@@ -139,13 +139,18 @@ class FamilyTests(GameTestCase):
             npc.relationship = 100
             self.assertEqual(npc.can_receive_proposal(), npc.npc_type == "suitor")
 
-    def test_wanted_gift_is_picked_and_wins_affection(self):
+    def test_choosing_a_gift(self):
         town = create_state("TOWN", self.game)
         suitor = find_suitor(self.context)
         suitor.wants, suitor.relationship = "goblin_ear", 25
         town.nearby_npc = suitor
         self.player.inventory = [ITEM_TEMPLATES[i] for i in ("crude_axe", "goblin_ear")]
-        town._handle_gift()
+        self.game.state_stack = [town]
+        town.handle_events(key(pygame.K_g))
+        menu = self.game.get_active_state()
+        menu.draw(self.game.virtual_screen)
+        menu.handle_events(key(pygame.K_2))  # The second kind of item
+        self.assertIs(self.game.get_active_state(), town)
         self.assertGreaterEqual(suitor.relationship, 55)
         self.assertEqual([i.item_id for i in self.player.inventory], ["crude_axe"])
         town.draw(self.game.virtual_screen)
@@ -228,14 +233,14 @@ class CombatTests(GameTestCase):
         self.player.health = 10
         self.assertFalse(ITEM_TEMPLATES["healing_potion"].use(self.player))
         hit = {"type": "hit", "damage": 20, "message": "Hit"}
-        with mock.patch("states.resolve_attack", return_value=hit):
+        with mock.patch("combat_state.resolve_attack", return_value=hit):
             combat.handle_events(key(pygame.K_1))
         self.assertEqual(self.player.health, 14)
 
     def test_second_sight_costs_health(self):
         before = self.player.derive_max_health()
         self.add_trait("second_sight")
-        self.assertEqual(self.player.derive_max_health(), int(before * 0.75))
+        self.assertEqual(self.player.derive_max_health(), int(before * 0.85))
         self.start_combat().draw(self.game.virtual_screen)
 
     def test_every_dungeon_has_one_warden(self):

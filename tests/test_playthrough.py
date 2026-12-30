@@ -56,6 +56,10 @@ class PlaythroughTests(GameTestCase):
 
     def clear_room(self):
         context = self.game.context
+        room = context.game_map.get_current_room()
+        if room.has_event:
+            self.visit_event(room)
+            return
         for _ in range(3000):
             enemies = context.game_map.get_current_room().enemies
             if not enemies:
@@ -72,12 +76,31 @@ class PlaythroughTests(GameTestCase):
                 self.fight()
         self.fail("The room was never cleared")
 
+    def visit_event(self, room):
+        for _ in range(400):
+            me, it = self.game.context.player.rect, room.event_marker.rect
+            walk = []
+            if abs(it.centerx - me.centerx) > 5:
+                walk.append((1 if it.centerx > me.centerx else -1, 0))
+            if abs(it.centery - me.centery) > 5:
+                walk.append((0, 1 if it.centery > me.centery else -1))
+            if self.step(walk=walk) == "EventState":
+                self.step(press=pygame.K_3)
+                self.assertEqual(self.step(press=pygame.K_SPACE), "ExploringState")
+                self.assertTrue(room.is_cleared)
+                return
+        self.fail("Never reached the event")
+
     def change_room(self, direction):
         game_map = self.game.context.game_map
         start = game_map.current_room_coords
         for _ in range(400):
-            if self.step(walk=[direction]) == "CombatState":
+            state = self.step(walk=[direction])
+            if state == "CombatState":
                 self.fight()
+            elif state == "EventState":  # Walked into it on the way through
+                self.step(press=pygame.K_3)
+                self.step(press=pygame.K_SPACE)
             if game_map.current_room_coords != start:
                 return
         self.fail("Never left the room")
@@ -97,7 +120,7 @@ class PlaythroughTests(GameTestCase):
         self.clear_room()
         path = []
         seen = {(0, 0)}
-        while context.game_map.count_cleared_rooms() < 3:
+        while context.game_map.count_cleared_rooms() < 6:
             here = context.game_map.current_room_coords
             # Explore depth first, staying out of the Warden's room
             for step in WALK:

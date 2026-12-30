@@ -40,6 +40,7 @@ class GameContext:
         self.saga_won = False
         self.seals = 0  # Broken by the whole family, and kept between generations
         self.fled_combat = False
+        self.show_map = True
         self.notice = ""
         self.notice_until = 0
 

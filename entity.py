@@ -1,7 +1,6 @@
 # entity.py
 import pygame
 import constants as C
-import copy
 from gene import StatGene, TraitGene
 
 

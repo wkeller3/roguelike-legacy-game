@@ -40,7 +40,7 @@ class EnemyTrickTests(GameTestCase):
         self.enemy_does("pickpocket")
         self.assertLess(self.player.gold, 100)
         self.enemy.health, self.enemy.gold_drop_range = 0, [0, 0]
-        with mock.patch("states.random.randint", return_value=0):
+        with mock.patch("combat_state.random.randint", return_value=0):
             self.combat.update(0)
         self.assertEqual(self.player.gold, 100)
 
