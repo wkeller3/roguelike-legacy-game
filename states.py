@@ -4,12 +4,13 @@ import copy
 import pygame
 import random
 import constants as C
-from factories import GENE_TEMPLATES, ITEM_TEMPLATES, VENDOR_INVENTORIES
+from factories import GENE_TEMPLATES, ITEM_TEMPLATES, TUNING, VENDOR_INVENTORIES
 from gene import StatGene
 from hero import Hero
 from item import Consumable, Weapon
 from gamemap import GameMap
 from combat import resolve_attack
+from legacy_ui import draw_person_card
 from map_view import draw_map
 from room import Room
 from ui_elements import (
@@ -22,6 +23,11 @@ from ui_elements import (
     CharacterSheet,
     SettingsMenu,
 )
+
+
+def with_article(noun):
+    """'orc' -> 'an orc'"""
+    return f"{'an' if noun[0].lower() in 'aeiou' else 'a'} {noun}"
 
 
 class BaseState:
@@ -61,7 +67,7 @@ class CharCreationState(BaseState):
         for gene_id, gene in GENE_TEMPLATES.items():
             if isinstance(gene, StatGene):
                 new_gene = copy.deepcopy(gene)
-                new_gene.value = 1  # Start all stats at 1
+                new_gene.value = new_gene.min_value
                 self.temp_genome[gene_id] = new_gene
 
     def handle_events(self, event):
@@ -73,7 +79,7 @@ class CharCreationState(BaseState):
                     gene.value += 1
                     self.data["points_to_spend"] -= 1
             if self.data["ui_elements"][f"{stat_id}_minus"].handle_event(event):
-                if gene.value > 1:
+                if gene.value > gene.min_value:
                     gene.value -= 1
                     self.data["points_to_spend"] += 1
         if self.data["ui_elements"]["done_button"].handle_event(event):
@@ -88,6 +94,8 @@ class CharCreationState(BaseState):
             player.equipped_weapon = self.data["weapon_choices"][
                 self.data["selected_weapon_idx"]
             ]
+
+            player.restore()
 
             # Populate the shared game context
             self.context.start_new_family(player)
@@ -245,6 +253,27 @@ class GameplayState(BaseState):
         y_offset += 30
         gold_text = self.font_text.render(f"Gold: {self.player.gold}", True, C.GOLD)
         screen.blit(gold_text, (20, y_offset))
+        self.draw_notice(screen)
+
+    def draw_notice(self, screen):
+        """Draws the current family news, if any, at the top of the screen."""
+        if pygame.time.get_ticks() < self.context.notice_until:
+            text = self.font_text.render(self.context.notice, True, C.YELLOW)
+            screen.blit(text, text.get_rect(centerx=C.INTERNAL_WIDTH // 2, y=85))
+
+    def draw_family_status(self, screen):
+        """Draws the generation, expeditions used and number of children."""
+        limit = TUNING["expedition"]["max_expeditions"]
+        lines = [
+            f"Generation {self.context.generation}/{TUNING['saga']['generations']}",
+            f"Expeditions {self.player.expeditions}/{limit}",
+            f"Children {len(self.player.children)}",
+        ]
+        if self.context.can_continue():
+            lines.append("[R] Retire")
+        for i, line in enumerate(lines):
+            text = self.font_text.render(line, True, C.WHITE)
+            screen.blit(text, (20, 80 + i * 26))
 
 
 class TownState(GameplayState):
@@ -277,6 +306,7 @@ class TownState(GameplayState):
         self.ui_elements = [self.interaction_hint, self.dialogue_box]
         self.nearby_npc = None
         self.message_timer = 0
+        self.font_card = pygame.font.Font(None, 22)
 
     def _set_message(self, text, duration=2.0):
         """Helper to show temporary messages"""
@@ -290,11 +320,14 @@ class TownState(GameplayState):
             self._set_message("You have nothing to give.", 2.0)
             return
 
-        # For now, give the first item in inventory
-        item = self.player.inventory[0]
+        # Give what they asked for if we have it, otherwise the first item
+        item = next(
+            (i for i in self.player.inventory if i.item_id == self.nearby_npc.wants),
+            self.player.inventory[0],
+        )
         accepted, delta = self.nearby_npc.give_gift(item)
         if accepted:
-            self.player.inventory.pop(0)  # Remove the given item
+            self.player.inventory.remove(item)
             self._set_message(
                 f"{self.nearby_npc.name} accepted your gift! Relationship +{delta}", 2.5
             )
@@ -335,6 +368,9 @@ class TownState(GameplayState):
                         self.dialogue_box.start_dialogue(self.nearby_npc)
             elif event.key == pygame.K_c:
                 self.game.push_state("CHAR_SHEET")
+            elif event.key == pygame.K_r and self.context.can_continue():
+                self.done = True
+                self.next_state = "HEIR_CHOICE"
             elif event.key == pygame.K_g and self.nearby_npc:
                 self._handle_gift()
             elif event.key == pygame.K_p and self.nearby_npc:
@@ -374,7 +410,7 @@ class TownState(GameplayState):
             actions.append(f"[E] Talk to {self.nearby_npc.name}")
             if self.player.inventory:
                 actions.append("(G)ive gift")
-            if not self.player.spouse and not self.nearby_npc.spouse:
+            if not self.player.spouse and self.nearby_npc.npc_type == "suitor":
                 actions.append("(P)ropose")
             if actions:
                 self.interaction_hint.set_text(
@@ -412,6 +448,21 @@ class TownState(GameplayState):
         screen.fill(C.ROOM_COLOR)
         self.town_room.draw(screen)
         self.draw_hud(screen)
+        self.draw_family_status(screen)
+        npc = self.nearby_npc
+        if npc and npc.npc_type == "suitor" and not self.dialogue_box.is_active:
+            needed = TUNING["courtship"]["marriage_threshold"]
+            notes = [f"Fondness {npc.relationship} (marries at {needed})"]
+            if npc.spouse:
+                notes = ["Married to you, for now"]
+            draw_person_card(
+                screen,
+                pygame.Rect(C.INTERNAL_WIDTH - 235, 280, 215, 240),
+                npc.name,
+                npc.genome,
+                self.font_card,
+                notes=notes,
+            )
         # Draw the UI elements
         for element in self.ui_elements:
             element.draw(screen)
@@ -500,6 +551,7 @@ class OverworldState(GameplayState):
             text_rect = name_text.get_rect(center=data["rect"].center)
             screen.blit(name_text, text_rect)
         pygame.draw.rect(screen, C.PLAYER_COLOR, self.player_avatar)
+        self.draw_notice(screen)
 
 
 class ExploringState(GameplayState):
@@ -528,6 +580,32 @@ class ExploringState(GameplayState):
                     C.INTERNAL_HEIGHT / 2,
                 )
             self.context.entry_direction = None
+
+        if self.context.fled_combat:
+            self.context.fled_combat = False
+            self._move_player_away_from_enemies()
+
+    def _move_player_away_from_enemies(self):
+        """Puts a fleeing player at the spot furthest from any enemy."""
+        w, h, inset = C.INTERNAL_WIDTH, C.INTERNAL_HEIGHT, 60
+        spots = [(x, y) for x in (inset, w - inset) for y in (inset, h - inset)]
+
+        def nearest_enemy(spot):
+            point = pygame.math.Vector2(spot)
+            return min(
+                point.distance_to(e.rect.center) for e in self.current_room.enemies
+            )
+
+        self.player.rect.center = max(spots, key=nearest_enemy)
+
+    def _at_edge(self):
+        rect = self.player.rect
+        return (
+            rect.left <= 0
+            or rect.top <= 0
+            or rect.right >= C.INTERNAL_WIDTH
+            or rect.bottom >= C.INTERNAL_HEIGHT
+        )
 
     def handle_events(self, event):
         super().handle_events(event)
@@ -558,7 +636,12 @@ class ExploringState(GameplayState):
 
         self.current_room.update(self.player)
 
-        if self.game_map.current_room_coords == (0, 0):
+        greedy = self.player.trait_effect("must_clear_rooms")
+        can_leave = not (greedy and self.current_room.enemies)
+        if not can_leave and self._at_edge():
+            self.context.set_notice("Leave? There are still pockets to pick!", 2)
+
+        if can_leave and self.game_map.current_room_coords == (0, 0):
             exit_direction = self.game_map.entry_direction
             should_exit = False
             if exit_direction == "NORTH" and self.player.rect.top <= 0:
@@ -577,12 +660,16 @@ class ExploringState(GameplayState):
             if should_exit:
                 self.context.exit_to_overworld_from = "Dungeon"
                 self.context.overworld_entry_direction = exit_direction
+                self.context.finish_expedition()
                 self.done = True
-                self.next_state = "OVERWORLD"
+                must_retire = self.context.must_retire()
+                self.next_state = "HEIR_CHOICE" if must_retire else "OVERWORLD"
                 return
 
         new_room = None
-        if self.player.rect.right >= C.INTERNAL_WIDTH:
+        if not can_leave:
+            pass
+        elif self.player.rect.right >= C.INTERNAL_WIDTH:
             new_room = self.game_map.move_to_room(dx=1, dy=0)
         elif self.player.rect.left <= 0:
             new_room = self.game_map.move_to_room(dx=-1, dy=0)
@@ -603,6 +690,8 @@ class ExploringState(GameplayState):
             self.current_room = new_room
             self.current_room.add_player(self.player)
             self.game_map.explored_rooms.add(self.game_map.current_room_coords)
+            if any(enemy.is_boss for enemy in self.current_room.enemies):
+                self.context.set_notice("The Warden of the curse. It seems busy. Run?")
 
         collided_enemies = pygame.sprite.spritecollide(
             self.player, self.current_room.enemies, False
@@ -625,8 +714,10 @@ class CombatState(GameplayState):
         super().__init__(game)
         self.current_room = self.game_map.get_current_room()
         self.active_enemy = self.context.active_enemy
-        self.combat_log = [f"You encounter a {self.active_enemy.name}!"]
-        self.active_enemy.choose_next_action()
+        self.combat_log = [f"You encounter {with_article(self.active_enemy.name)}!"]
+        self.active_enemy.plan_combat()
+        self.player.is_defending = False
+        self.stamina = self.player.max_stamina
         self.current_turn = "PLAYER"
         self.phase = "ACTIVE"
         # For now we'll just set experience to gain equal to enemy health
@@ -637,7 +728,8 @@ class CombatState(GameplayState):
         if self.phase == "VICTORY":
             if event.type == pygame.KEYDOWN:
                 self.done = True
-                self.next_state = "EXPLORING"
+                won = self.context.saga_won
+                self.next_state = "SAGA_END" if won else "EXPLORING"
         elif self.phase == "ACTIVE" and self.current_turn == "PLAYER":
             player_action = None
             if event.type == pygame.KEYDOWN:
@@ -646,22 +738,50 @@ class CombatState(GameplayState):
                         self.player, self.active_enemy, "normal"
                     )
                 elif event.key == pygame.K_2:
+                    cost = self.player.power_attack_cost
+                    if self.stamina < cost:
+                        self.combat_log.append("Too winded for heroics.")
+                        return
+                    self.stamina -= cost
                     player_action = resolve_attack(
                         self.player, self.active_enemy, "power"
                     )
                 elif event.key == pygame.K_3:
                     self.player.is_defending = True
+                    self._gain_stamina(1)
                     self.combat_log.append(
                         f"{self.player.first_name} takes a defensive stance."
                     )
                     self.current_turn = "ENEMY"
+                elif event.key == pygame.K_4:
+                    self._flee()
             if player_action:
                 self.combat_log.append(player_action["message"])
                 damage_dealt = player_action["damage"]
                 self.active_enemy.health = max(
                     0, self.active_enemy.health - damage_dealt
                 )
+                life_steal = self.player.trait_effect("life_steal")
+                self._heal(int(damage_dealt * life_steal))
                 self.current_turn = "ENEMY"
+
+    def _heal(self, amount):
+        self.player.health = min(self.player.max_health, self.player.health + amount)
+
+    def _gain_stamina(self, amount):
+        self.stamina = min(self.player.max_stamina, self.stamina + amount)
+
+    def _flee(self):
+        """Escapes, after the enemy takes the turn it had planned."""
+        if self.player.trait_effect("cannot_flee"):
+            self.combat_log.append("Too brave to flee. Also too brave to think.")
+            return
+        self._take_enemy_turn()
+        if self.player.health > 0:
+            self.context.fled_combat = True
+            self.context.set_notice("A tactical retreat. Very fast. Some screaming.", 3)
+            self.done = True
+            self.next_state = "EXPLORING"
 
     def drop_chance(self, drop_list: list[dict], template_data):
         """Determines if something drops based on its drop chance."""
@@ -688,9 +808,7 @@ class CombatState(GameplayState):
             gold_to_add = random.randint(*self.active_enemy.gold_drop_range)
             # --- Check for "Avaricious" trait ---
             if self.player.has_trait("avaricious"):
-                avaricious_bonus = self.player.genome["avaricious"].effects[
-                    "gold_find_modifier"
-                ]
+                avaricious_bonus = self.player.trait_effect("gold_find_modifier")
                 gold_to_add = int(gold_to_add * (1 + avaricious_bonus))
             self.player.gold += gold_to_add
             self.combat_log.append(
@@ -708,35 +826,40 @@ class CombatState(GameplayState):
                 self.combat_log.append(
                     f"You clear the room and find an additional {extra_gold} gold!"
                 )
+                self.current_room.is_cleared = True
+                share = TUNING["combat"]["room_clear_heal"]
+                self._heal(int(self.player.max_health * share))
+            if self.active_enemy.is_boss:
+                self.context.saga_won = True
             return
         if self.current_turn == "ENEMY":
             pygame.time.wait(C.COMBAT_ENEMY_TURN_DELAY)
-            action = self.active_enemy.next_action
-            if action == "wind_up":
-                self.active_enemy.is_charging_attack = True
-                self.combat_log.append(
-                    f"The {self.active_enemy.name} growls, preparing a vicious bite!"
-                )
-            else:
-                self.active_enemy.is_charging_attack = False
-                self._resolve_enemy_attack(action)
-            self.player.is_defending = False
-            self.active_enemy.choose_next_action()
+            self._take_enemy_turn()
+            self._gain_stamina(1)
             self.current_turn = "PLAYER"
+
+    def _take_enemy_turn(self):
+        """Carries out the action the enemy was showing, then plans another."""
+        action = self.active_enemy.next_action
+        if action == "wind_up":
+            self.combat_log.append(
+                f"The {self.active_enemy.name} growls, preparing a vicious bite!"
+            )
+        else:
+            self._resolve_enemy_attack(action)
+        self.player.is_defending = False
+        self.active_enemy.advance_plan()
 
     def _resolve_enemy_attack(self, attack_type):
         """Applies an enemy attack to the player, including any defense."""
         attack_result = resolve_attack(self.active_enemy, self.player, attack_type)
         damage_taken = attack_result["damage"]
         if self.player.is_defending and damage_taken > 0:
-            base_reduction = 0.5  # 50%
-            # --- Check for "Cautious" trait ---
-            if self.player.has_trait("cautious"):
-                base_reduction += self.player.genome["cautious"].effects[
-                    "defend_damage_reduction"
-                ]
-            damage_taken = int(damage_taken * (1 - base_reduction))
-            attack_result["message"] += f" (Blocked {int(base_reduction * 100)}%!)"
+            base_reduction = self.player.trait_effect(
+                "defend_block", TUNING["combat"]["defend_block"]
+            )
+            damage_taken = round(damage_taken * (1 - base_reduction))
+            attack_result["message"] += f" (Blocked {round(base_reduction * 100)}%!)"
         self.combat_log.append(attack_result["message"])
         self.player.health = max(0, self.player.health - damage_taken)
 
@@ -773,6 +896,10 @@ class CombatState(GameplayState):
                 f"Next: {intent_labels[action]}", True, intent_color
             )
             screen.blit(intent_text, (C.INTERNAL_WIDTH - 250, 50))
+            if self.player.has_trait("second_sight"):
+                later = intent_labels[self.active_enemy.following_action]
+                later_text = self.font_text.render(f"Then: {later}", True, C.GRAY)
+                screen.blit(later_text, (C.INTERNAL_WIDTH - 250, 80))
 
         # Combat Log (Bottom-Left)
         log_start_x = 20
@@ -787,8 +914,14 @@ class CombatState(GameplayState):
         # Action Menu (Bottom-Right) - only if combat is active
         if self.phase == "ACTIVE" and self.current_turn == "PLAYER":
             menu_x = C.INTERNAL_WIDTH - 250
-            menu_y = C.INTERNAL_HEIGHT - 120
-            actions = ["[1] Attack", "[2] Power Attack", "[3] Defend"]
+            menu_y = C.INTERNAL_HEIGHT - 150
+            actions = [
+                f"Stamina {self.stamina}/{self.player.max_stamina}",
+                "[1] Attack",
+                f"[2] Power Attack ({self.player.power_attack_cost})",
+                "[3] Defend",
+                "[4] Flee",
+            ]
             for i, action in enumerate(actions):
                 action_text = self.font_text.render(action, True, C.WHITE)
                 screen.blit(action_text, (menu_x, menu_y + i * 30))
@@ -805,78 +938,6 @@ class CombatState(GameplayState):
                 center=(C.INTERNAL_WIDTH / 2, C.INTERNAL_HEIGHT / 2 + 10)
             )
             screen.blit(continue_text, continue_rect)
-
-
-class GameOverState(GameplayState):
-    def __init__(self, game):
-        super().__init__(game)
-        self.font_title = pygame.font.Font(None, C.FONT_SIZE_TITLE)
-        self.font_text = pygame.font.Font(None, C.FONT_SIZE_TEXT)
-        # Check if player was married
-        if self.player.spouse:
-            spouse_npc = next(
-                (
-                    npc
-                    for npc in self.context.get_npcs("Town")
-                    if npc.name == self.player.spouse["name"]
-                ),
-                None,
-            )
-
-            if spouse_npc:
-                # Create child hero
-                child_name = f"{self.player.first_name} Jr."
-                child = Hero.from_parents(
-                    self.player,
-                    spouse_npc,
-                    first_name=child_name,
-                    family_name=self.player.family_name,
-                    spawn_x=400,
-                    spawn_y=300,
-                    gene_templates=GENE_TEMPLATES,
-                )
-                # Continue as child
-                self.game.context.add_child_and_continue(child)
-                self.next_state = "TOWN"
-                self.done = True
-                return
-
-    def handle_events(self, event):
-        super().handle_events(event)
-        # If any key is pressed, transition back to character creation
-        if event.type == pygame.KEYDOWN:
-            self.done = True
-            self.next_state = "MAIN_MENU"
-
-    def draw(self, screen):
-        # Draw a dark overlay, similar to combat
-        overlay = pygame.Surface((C.INTERNAL_WIDTH, C.INTERNAL_HEIGHT), pygame.SRCALPHA)
-        overlay.fill((0, 0, 0, 220))
-        screen.blit(overlay, (0, 0))
-
-        # Display Game Over text
-        title_text = self.font_title.render("Your Legacy Ends Here", True, C.WHITE)
-        title_rect = title_text.get_rect(
-            center=(C.INTERNAL_WIDTH / 2, C.INTERNAL_HEIGHT / 2 - 50)
-        )
-        screen.blit(title_text, title_rect)
-
-        # Display the fallen hero's name
-        hero_name = f"'{self.player.first_name} {self.player.family_name}' has fallen."
-        name_text = self.font_text.render(hero_name, True, C.GRAY)
-        name_rect = name_text.get_rect(
-            center=(C.INTERNAL_WIDTH / 2, C.INTERNAL_HEIGHT / 2 + 10)
-        )
-        screen.blit(name_text, name_rect)
-
-        # Display instruction to restart
-        instr_text = self.font_text.render(
-            "Press any key to begin a new legacy.", True, C.WHITE
-        )
-        instr_rect = instr_text.get_rect(
-            center=(C.INTERNAL_WIDTH / 2, C.INTERNAL_HEIGHT - 100)
-        )
-        screen.blit(instr_text, instr_rect)
 
 
 class CharacterSheetState(GameplayState):
@@ -900,7 +961,8 @@ class CharacterSheetState(GameplayState):
         if 0 <= item_index < len(self.player.inventory):
             item = self.player.inventory[item_index]
             if isinstance(item, Consumable):
-                was_used = item.use(self.player)
+                per_point = TUNING["hero"]["potion_heal_per_intelligence"]
+                was_used = item.use(self.player, per_point)
                 if was_used:
                     self.player.inventory.pop(item_index)
 
@@ -1009,7 +1071,6 @@ STATE_MAP = {
     "OVERWORLD": OverworldState,
     "EXPLORING": ExploringState,
     "COMBAT": CombatState,
-    "GAME_OVER": GameOverState,
     "CHAR_SHEET": CharacterSheetState,
     "PAUSE": PauseState,
     "MAIN_MENU": MainMenuState,

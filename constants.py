@@ -34,7 +34,6 @@ PLAYER_STARTING_HEALTH = 100
 # --- GAMEPLAY ---
 NPC_INTERACTION_RADIUS = 60
 COMBAT_ENEMY_TURN_DELAY = 500  # milliseconds
-ENEMY_WIND_UP_CHANCE = 0.10  # chance an enemy prepares a vicious bite
 
 # --- UI LAYOUT ---
 # Character Creation

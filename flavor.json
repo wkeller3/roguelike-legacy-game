@@ -1,0 +1,12 @@
+{
+    "suitor_names": ["Emma", "Mortimer", "Prudence", "Ignatius", "Gertrude", "Barnaby", "Ottoline", "Clement", "Wilhelmina", "Percival", "Agnes", "Thaddeus", "Hester", "Cuthbert", "Beatrix", "Humphrey", "Mildred", "Ambrose", "Philippa", "Edmund", "Constance", "Leopold", "Winifred", "Rupert"],
+    "child_names": ["Maude", "Osric", "Tabitha", "Crispin", "Dorcas", "Fergus", "Hilda", "Jasper", "Lettice", "Magnus", "Nell", "Orson", "Pansy", "Quentin", "Rosalind", "Silas", "Ursula", "Victor", "Winnie", "Zebedee", "Bertram", "Cecily", "Dunstan", "Enid"],
+    "suitor_quips": {
+        "eager": ["You're from the cursed family? I'm free any day. Today, even.", "My last three fiances died. You'd fit right in.", "I have no standards and my own teeth."],
+        "choosy": ["I've read about your family. Mostly on headstones.", "Impress me. Ideally before you die.", "Mother says I can do better. Mother is also single."],
+        "picky": ["Your family's life expectancy is a rounding error.", "I only marry people with prospects. Or excellent loot.", "I was told there would be flowers. And a pulse."]
+    },
+    "births": ["{child} is born, screaming. Smart kid.", "Welcome, {child}. Sorry about the curse.", "{child} arrives. The gravedigger sends flowers."],
+    "epitaphs": ["The {enemy} is doing fine, thanks for asking.", "Told everyone the {enemy} was 'basically a puppy'.", "Survived by the {enemy}.", "Lost an argument with a {enemy}. The {enemy} had a weapon.", "Went to have a quick word with a {enemy}."],
+    "retirements": ["Retired to grow turnips. The turnips are also cursed.", "Retired undefeated, by quitting."]
+}

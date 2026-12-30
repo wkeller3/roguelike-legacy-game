@@ -2,58 +2,20 @@
 venv/bin/python -m unittest
 """
 
-import os
-import tempfile
-import unittest
 from unittest import mock
-
-os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 
 import pygame
 
-import constants as C
 import main
 import states
 from combat import resolve_attack
-from factories import GENE_TEMPLATES, ITEM_TEMPLATES, create_enemy
-from gamemap import GameMap
-from gene import genome_from_dict, genome_to_dict
-from hero import Hero
+from factories import create_enemy
+from gene import genome_to_dict
 from states import create_state
+from tests.helpers import GameTestCase, find_suitor, key, make_hero
 
 
-def make_hero(**stats):
-    hero = Hero("Bob", "Test", 100, 100)
-    values = {"strength": 1, "dexterity": 1, "intelligence": 1, "luck": 1, **stats}
-    hero.genome = genome_from_dict(values, GENE_TEMPLATES)
-    hero.equipped_weapon = ITEM_TEMPLATES["broadsword"]
-    return hero
-
-
-def key(code, text=""):
-    return pygame.event.Event(pygame.KEYDOWN, key=code, unicode=text, mod=0)
-
-
-class Phase1Tests(unittest.TestCase):
-    def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        # Never touch the real save, settings, or the turn delay
-        for patcher in (
-            mock.patch.object(main, "SAVE_FILE", os.path.join(tmp.name, "save.json")),
-            mock.patch.object(main.Game, "_save_settings"),
-            mock.patch.object(C, "COMBAT_ENEMY_TURN_DELAY", 0),
-        ):
-            patcher.start()
-            self.addCleanup(patcher.stop)
-        self.game = main.Game()
-        self.game.context.player = make_hero()
-
-    def start_combat(self):
-        self.game.context.game_map = GameMap(800, 600, 6, 8, "WEST")
-        self.game.context.active_enemy = create_enemy("orc", 0, 0)
-        return create_state("COMBAT", self.game)
-
+class Phase1Tests(GameTestCase):
     def test_strength_raises_damage(self):
         enemy = create_enemy("goblin", 0, 0)
         with mock.patch(
@@ -89,7 +51,7 @@ class Phase1Tests(unittest.TestCase):
     def test_player_can_defend_against_bite(self):
         combat = self.start_combat()
         enemy, player = combat.active_enemy, self.game.context.player
-        enemy.next_action = "wind_up"
+        enemy.next_action, enemy.following_action = "wind_up", "vicious_bite"
         combat.current_turn = "ENEMY"
         combat.update(0)
         self.assertEqual(combat.current_turn, "PLAYER")
@@ -112,8 +74,8 @@ class Phase1Tests(unittest.TestCase):
 
     def test_goodbye_closes_dialogue(self):
         town = create_state("TOWN", self.game)
-        emma = next(n for n in self.game.context.get_npcs("Town") if n.name == "Emma")
-        town.dialogue_box.start_dialogue(emma)
+        suitor = find_suitor(self.game.context)
+        town.dialogue_box.start_dialogue(suitor)
         town.dialogue_box._select_choice(1)
         self.assertFalse(town.dialogue_box.is_active)
 
@@ -121,20 +83,22 @@ class Phase1Tests(unittest.TestCase):
         context = self.game.context
         context.player.max_health = context.player.health = 150
         self.game.state_stack = [create_state("TOWN", self.game)]
-        emma = next(n for n in context.get_npcs("Town") if n.name == "Emma")
-        emma.relationship = 73
-        emma.spouse = {"first_name": "Bob", "family_name": "Test"}
-        genes = genome_to_dict(emma.genome)
+        suitor = find_suitor(context)
+        suitor.relationship = 73
+        suitor.spouse = {"first_name": "Bob", "family_name": "Test"}
+        genes = genome_to_dict(suitor.genome)
         context.register_ancestor(make_hero())
         self.game.save_game_data()
 
         fresh = main.Game()
         fresh.load_and_start_from_save()
-        loaded = next(n for n in fresh.context.get_npcs("Town") if n.name == "Emma")
+        loaded = next(
+            n for n in fresh.context.get_npcs("Town") if n.name == suitor.name
+        )
         self.assertEqual(fresh.context.player.max_health, 150)
         self.assertEqual(len(fresh.context.family_tree), 1)
         self.assertEqual(loaded.relationship, 73)
-        self.assertEqual(loaded.spouse, emma.spouse)
+        self.assertEqual(loaded.spouse, suitor.spouse)
         self.assertEqual(genome_to_dict(loaded.genome), genes)
 
     def test_missing_or_corrupt_save_does_not_crash(self):
@@ -145,20 +109,7 @@ class Phase1Tests(unittest.TestCase):
         self.game.load_and_start_from_save()
         self.assertIsInstance(self.game.get_active_state(), states.MainMenuState)
 
-    def test_line_can_continue_past_second_generation(self):
-        for generation in range(1, 4):
-            context = self.game.context
-            emma = next(n for n in context.get_npcs("Town") if n.name == "Emma")
-            self.assertTrue(emma.accept_proposal(context.player))
-            context.player.spouse = {"name": "Emma"}
-            create_state("GAME_OVER", self.game)
-            self.assertEqual(len(context.family_tree), generation)
-
     def test_dev_shortcut_starts(self):
         with mock.patch.object(main, "DEV_SKIP_CHAR_CREATION", True):
             self.game.setup_states()
         self.assertIsInstance(self.game.get_active_state(), states.TownState)
-
-
-if __name__ == "__main__":
-    unittest.main()

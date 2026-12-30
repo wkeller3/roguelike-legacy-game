@@ -29,13 +29,14 @@ A feature that serves none of these is out of scope.
 ### Expeditions and children
 - Rules:
   - Marry in town. From then on, **each time you return alive, a child is born**, up to 4.
-  - To count as an expedition, you must clear at least 3 rooms. This stops door-hopping for children.
-  - A hero gets at most 4 expeditions, then must retire.
-  - Death: choose an heir from the living children. No children means the saga ends.
+  - A return only brings a child if you cleared at least 3 rooms. This stops door-hopping for children.
+  - A hero gets at most 4 expeditions, then must retire, once there is an heir. A childless hero keeps going until they have one or die.
+  - Death: choose an heir from the living children, who starts with The Good Kitchen Knife. No children means the saga ends.
+  - Coming home after clearing at least 1 room heals fully and uses up an expedition.
   - Retiring: same choice, but the heir also gets the hero's gold and chosen heirloom. On death, the heir gets half the gold and no heirloom.
 - Why: this ties combat to genetics. Turning back buys a wider choice of heir; pushing on buys progress.
 - Tuning values: child cap, expedition cap, minimum rooms, gold kept on death.
-- Status: idea
+- Status: prototyped
 
 ### Inheritance
 - Rules:
@@ -43,10 +44,10 @@ A feature that serves none of these is out of scope.
   - A child takes one random allele from each parent. 8% of inherited alleles mutate by 1 or 2.
   - Traits also have two slots. A **dominant** trait shows with one copy; a **recessive** trait needs two, so it can skip a generation.
   - The heir and spouse screens show alleles, so a player can plan. Carried recessives appear as "carrier" once any relative has shown the trait.
-- Why alleles: the prototype averages the parents, so siblings come out nearly the same (see `gotchas.md`). In a simulation of the rule above with 3 children, all-identical siblings almost never happened (0.015%), and in 83% of families no child was best or tied in every stat.
+- Why alleles: averaging the parents, as the first prototype did, gave siblings who were nearly the same. In a simulation of the rule above with 3 children, all-identical siblings almost never happened (0.015%), and in 83% of families no child was best or tied in every stat.
 - Growth: always picking the highest total among 3 spouses and 3 children took the average stat from 6 to about 10.8 over 7 generations, flattening after generation 4. Breaking Seals should therefore unlock better suitors.
 - Tuning values: allele ranges, mutation rate and size, suitor ranges per Seal.
-- Status: idea (averaging version is prototyped and should be replaced)
+- Status: prototyped. All carried recessives are shown for now, not just ones seen in the family
 
 ### Traits
 - Rules: every trait has an upside and a cost, and changes a decision. An heir shows at most 3.
@@ -56,37 +57,38 @@ A feature that serves none of these is out of scope.
 |---|---|---|---|
 | Brave | dominant | +50% damage below 30% health | Cannot flee |
 | Cautious | dominant | Defend blocks 80% instead of 50% | Power Attack costs 1 more stamina |
-| Avaricious | dominant | Double gold | Cannot leave a room with unopened loot |
+| Avaricious | dominant | Double gold | Cannot leave a room while enemies in it are alive |
 | Bloodthirsty | recessive | Heal 20% of damage dealt | Potions do nothing |
 | Second Sight | recessive | See enemy intent two turns ahead | -25% max health |
 | Curse-touched | recessive | Opens blood doors | Enemies hit you for +15% |
 
-- Status: Brave, Cautious and Avaricious are prototyped as plain bonuses; the versions above are ideas
+- Status: prototyped, except Curse-touched (needs blood doors) and the 3-trait limit
 
 ### Combat
 - Rules:
   - Turn-based. **Enemy intent is always shown**, and the player always gets a turn between a wind-up and the blow.
   - 3 stamina, refills 1 per turn. Attack costs 0. Power Attack costs 2. Defend costs 0, blocks 50%, and restores 1 extra.
-  - Flee: always works, but the enemy gets a free hit and the room stays uncleared.
+  - Clearing a room heals 20% of max health.
+  - Flee: always works, but the enemy first takes the turn it was showing, so flee during a wind-up. The room stays uncleared.
 - What each stat does, one job each:
   - Strength: damage and max health
   - Dexterity: hit and dodge chance
   - Intelligence: potion strength and maximum stamina (+1 at 10, +1 at 16)
   - Luck: crit chance and loot rarity
-- Status: prototyped (intent is shown; no stamina, fleeing, or use for Intelligence yet)
+- Status: prototyped; Luck does not affect loot yet
 
 ### Courtship
 - Rules:
   - 3 suitors per generation, each with visible stats, one known trait, and one thing they want (a gift, a Seal broken, a room type cleared).
   - Suitors are generated once per generation and saved. Their genes never re-roll.
-- Status: prototyped as gift + propose with one candidate, whose genes last for the generation. Every generation's candidate is still called Emma
+- Status: prototyped, with gifts as the only kind of want. Suitors come in three tiers: the better the genes, the harder to impress
 
 ### The dungeon
 - Rules:
   - 5 depths of 6-8 rooms, new layout every expedition. Each depth ends with a **Warden** guarding a Seal.
   - Broken Seals belong to the family. Later generations can start at any depth already opened.
   - Each depth has one camp (heal, or keep the food for an heirloom upgrade) and one optional **blood door**, which only a certain trait can open.
-- Status: prototyped as a random 6-8 room layout with no goal
+- Status: prototyped as one depth of 6-8 rooms, with a Warden in the furthest room
 
 ### The curse and the ending
 - Rules:
@@ -97,7 +99,7 @@ A feature that serves none of these is out of scope.
   - **Lose:** the last heir falls, or generation 7 ends. Same chronicle, darker epilogue.
   - After a win, start a new family with a heavier curse (one more starting mark each time).
 - Tuning values: number of generations, Seals, marks.
-- Status: idea
+- Status: prototyped as a stand-in: 7 generations, beating the one Warden wins, then a short chronicle. No curse marks or ancestor boss yet
 
 ### Heirlooms
 - Rules: one item per family. It gains a small property from each hero who carried it, named after them ("Bob's Edge: +1 crit").

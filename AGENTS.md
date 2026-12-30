@@ -3,7 +3,7 @@
 A turn-based roguelike where a cursed family has seven generations to break its curse, and every death means choosing which child carries on. PC, aimed at Steam. The tone is darkly funny.
 
 ## Current phase
-Phase 2 of `docs/roadmap.md`: testing the fun in the pygame prototype. **Do not start the Godot port until the Phase 2 gate passes.** Update this section when the phase changes.
+Phase 2 of `docs/roadmap.md`: the prototype is built and needs playtesting against the gate. **Do not start the Godot port until the Phase 2 gate passes.** Update this section when the phase changes.
 
 ## Stack
 - Prototype: Python 3.13 + pygame 2.6, in the repo root
@@ -16,7 +16,7 @@ Phase 2 of `docs/roadmap.md`: testing the fun in the pygame prototype. **Do not 
 ## Conventions
 - One script per scene/entity; keep files under ~300 lines when possible. `states.py` and `ui_elements.py` are already over; don't split them unless asked.
 - Rules (genes, combat, dungeon layout) take data and return data. No drawing, input or sprites in them.
-- Gameplay tuning values live in data files, never hardcoded in logic: JSON in the root now, `godot/data/` later.
+- Gameplay tuning values live in data files, never hardcoded in logic: `tuning.json` in the root now, `godot/data/` later.
 - Gene and stat ids are lowercase (`"strength"`, not `"Strength"`).
 - State that must survive a screen change goes in `GameContext`, and into the save file.
 - Prefer small, playable increments: each change should leave the game runnable.

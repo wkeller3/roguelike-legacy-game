@@ -12,23 +12,57 @@ class Gene:
         self.gene_type = gene_type
 
 
-class StatGene(Gene):
-    """A gene that represents a numerical stat."""
+MIN_ALLELE = 1
+MAX_ALLELE = 10
 
-    def __init__(self, gene_id, name, gene_type, value, min_value, max_value):
+
+def random_split(value):
+    """Splits a stat into two uneven alleles, so founders' children differ."""
+    low, high = max(MIN_ALLELE, value - MAX_ALLELE), min(MAX_ALLELE, value - MIN_ALLELE)
+    if low > high:  # Outside the breedable range, e.g. a weak enemy's stat of 1
+        return (value // 2, value - value // 2)
+    first = random.randint(low, high)
+    return (first, value - first)
+
+
+class StatGene(Gene):
+    """A numerical stat: the sum of one allele from each parent."""
+
+    def __init__(
+        self, gene_id, name, gene_type, value, min_value, max_value, alleles=None
+    ):
         super().__init__(gene_id, name, gene_type)
-        self.value = value
+        self.alleles = tuple(alleles) if alleles else random_split(value)
         self.min_value = min_value
         self.max_value = max_value
 
+    @property
+    def value(self):
+        return sum(self.alleles)
+
+    @value.setter
+    def value(self, new_value):
+        self.alleles = random_split(new_value)
+
 
 class TraitGene(Gene):
-    """A gene that represents a descriptive trait with passive effects."""
+    """
+    A trait with one or two copies. Dominant traits show with one copy;
+    recessive traits need two, and are only carried otherwise.
+    """
 
-    def __init__(self, gene_id, name, gene_type, description, effects):
+    def __init__(
+        self, gene_id, name, gene_type, description, effects, dominant=True, copies=1
+    ):
         super().__init__(gene_id, name, gene_type)
         self.description = description
-        self.effects = effects  # This will be a dictionary, e.g., {"damage_bonus": 0.1}
+        self.effects = effects  # A dictionary, e.g. {"life_steal": 0.2}
+        self.dominant = dominant
+        self.copies = copies
+
+    @property
+    def is_expressed(self):
+        return self.dominant or self.copies == 2
 
 
 class CosmeticGene(Gene):
@@ -39,12 +73,40 @@ class CosmeticGene(Gene):
         self.value = value
 
 
+def make_stat(template, alleles):
+    """Creates a stat gene from its template and two alleles."""
+    return StatGene(
+        template.gene_id,
+        template.name,
+        "stat",
+        None,
+        template.min_value,
+        template.max_value,
+        alleles=alleles,
+    )
+
+
+def make_trait(template, copies):
+    """Creates a trait gene from its template."""
+    return TraitGene(
+        template.gene_id,
+        template.name,
+        "trait",
+        template.description,
+        deepcopy(template.effects),
+        template.dominant,
+        copies,
+    )
+
+
 def genome_to_dict(genome):
     """Converts a genome to plain data for saving."""
     data = {}
     for gene_id, gene in genome.items():
-        if isinstance(gene, TraitGene):
-            data[gene_id] = {"trait": True}
+        if isinstance(gene, StatGene):
+            data[gene_id] = list(gene.alleles)
+        elif isinstance(gene, TraitGene):
+            data[gene_id] = {"copies": gene.copies}
         else:
             data[gene_id] = getattr(gene, "value", None)
     return data
@@ -56,13 +118,11 @@ def genome_from_dict(data, gene_templates):
     for gene_id, val in data.items():
         tmpl = gene_templates.get(gene_id)
         if isinstance(tmpl, StatGene):
-            genome[gene_id] = StatGene(
-                gene_id, tmpl.name, "stat", int(val), tmpl.min_value, tmpl.max_value
-            )
+            # Older saves stored a plain number instead of two alleles
+            alleles = val if isinstance(val, list) else random_split(int(val))
+            genome[gene_id] = make_stat(tmpl, alleles)
         elif isinstance(tmpl, TraitGene) and isinstance(val, dict):
-            genome[gene_id] = TraitGene(
-                gene_id, tmpl.name, "trait", tmpl.description, deepcopy(tmpl.effects)
-            )
+            genome[gene_id] = make_trait(tmpl, val.get("copies", 1))
     return genome
 
 
@@ -70,51 +130,44 @@ def clamp(v, lo, hi):
     return max(lo, min(hi, v))
 
 
+def _inherited_allele(parent_genome, template, mutation_chance):
+    """Picks one of a parent's two alleles, which may mutate by 1 or 2."""
+    gene = parent_genome.get(template.gene_id)
+    allele = random.choice(gene.alleles) if gene else MIN_ALLELE
+    if random.random() < mutation_chance:
+        allele += random.choice([-2, -1, 1, 2])
+    return clamp(allele, MIN_ALLELE, MAX_ALLELE)
+
+
+def _passes_trait(parent_genome, gene_id, mutation_chance):
+    """A parent with two copies always passes a trait; one copy, half the time."""
+    gene = parent_genome.get(gene_id)
+    chance = gene.copies / 2 if gene else mutation_chance
+    return random.random() < chance
+
+
 def breed_genomes(
-    parent_a_genome, parent_b_genome, gene_templates, mutation_chance=0.05
+    parent_a_genome,
+    parent_b_genome,
+    gene_templates,
+    mutation_chance,
+    trait_mutation_chance,
 ):
-    """
-    Combine two genomes (dict of gene_id -> Gene instances) into a child's genome.
-    - StatGenes: child gets average (rounded) +/- small random mutation
-    - TraitGenes: each trait present in either parent has ~60% base inherit chance
-      plus a small chance of spontaneous mutation (gain/lose).
-    Returns dict of gene_id -> Gene (StatGene/TraitGene/CosmeticGene).
-    gene_templates should be the template dict (provides min/max and metadata)
-    """
+    """Combines two genomes into a child's: one allele per gene from each parent."""
     child = {}
+    parents = (parent_a_genome, parent_b_genome)
 
     for gene_id, tmpl in gene_templates.items():
         if isinstance(tmpl, StatGene):
-            a = parent_a_genome.get(gene_id)
-            b = parent_b_genome.get(gene_id)
-            # fallback to template min if missing
-            a_val = a.value if isinstance(a, StatGene) else tmpl.min_value
-            b_val = b.value if isinstance(b, StatGene) else tmpl.min_value
-            avg = round((a_val + b_val) / 2)
-            # small mutation
-            if random.random() < mutation_chance:
-                avg += random.choice([-1, 1])
-            avg = clamp(avg, tmpl.min_value, tmpl.max_value)
-            child[gene_id] = StatGene(
-                gene_id, tmpl.name, "stat", avg, tmpl.min_value, tmpl.max_value
-            )
+            alleles = [_inherited_allele(p, tmpl, mutation_chance) for p in parents]
+            child[gene_id] = make_stat(tmpl, alleles)
 
         elif isinstance(tmpl, TraitGene):
-            a_has = gene_id in parent_a_genome
-            b_has = gene_id in parent_b_genome
-            inherit_prob = 0.6 if (a_has or b_has) else 0.02  # rare spontaneous
-            if random.random() < inherit_prob:
-                # copy trait effects/description from template
-                child[gene_id] = TraitGene(
-                    gene_id,
-                    tmpl.name,
-                    "trait",
-                    tmpl.description,
-                    deepcopy(tmpl.effects),
-                )
-            else:
-                # trait not inherited
-                pass
+            copies = sum(
+                _passes_trait(p, gene_id, trait_mutation_chance) for p in parents
+            )
+            if copies:
+                child[gene_id] = make_trait(tmpl, copies)
 
         elif isinstance(tmpl, CosmeticGene):
             # simple: inherit one parent's cosmetic value, allow mutation

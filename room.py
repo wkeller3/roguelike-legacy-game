@@ -1,7 +1,7 @@
 # room.py
 import pygame
 import random
-from factories import create_enemy, get_available_enemy_types
+from factories import TUNING, create_enemy, get_available_enemy_types
 
 
 class Room:
@@ -26,6 +26,10 @@ class Room:
             self.spawn_from_save(saved_enemies)
         elif room_type == "dungeon":
             self.spawn_enemies()
+        elif room_type == "warden":
+            warden = create_enemy("warden", self.width // 2, self.height // 2)
+            self.all_sprites.add(warden)
+            self.enemies.add(warden)
 
         if not self.enemies:
             self.is_cleared = True
@@ -37,12 +41,13 @@ class Room:
     def spawn_enemies(self):
         """Create a random number and type of enemies using the new factory system."""
 
-        num_enemies = random.randint(1, 3)
+        num_enemies = random.randint(*TUNING["rooms"]["enemies_per_room"])
         available_enemy_types = get_available_enemy_types()
 
         for _ in range(num_enemies):
-            x = random.randint(self.width // 2, self.width - 50)
-            y = random.randint(50, self.height - 50)
+            # Stay clear of the edges, where the player walks in
+            x = random.randint(180, self.width - 180)
+            y = random.randint(160, self.height - 160)
 
             # Choose a random enemy type (e.g., "goblin" or "orc")
             enemy_type = random.choice(available_enemy_types)

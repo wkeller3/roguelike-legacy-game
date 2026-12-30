@@ -1,0 +1,39 @@
+{
+    "saga": { "generations": 7 },
+    "expedition": {
+        "min_rooms_for_child": 3,
+        "max_children": 4,
+        "max_expeditions": 4,
+        "gold_kept_on_death": 0.5
+    },
+    "genetics": { "mutation_chance": 0.08, "trait_mutation_chance": 0.02 },
+    "hero": {
+        "base_health": 100,
+        "health_per_strength": 4,
+        "potion_heal_per_intelligence": 2,
+        "heir_weapon": "kitchen_knife"
+    },
+    "combat": {
+        "base_hit_chance": 85,
+        "hit_per_dexterity": 2,
+        "dodge_per_dexterity": 2,
+        "wind_up_chance": 0.10,
+        "defend_block": 0.5,
+        "base_stamina": 3,
+        "stamina_intelligence_steps": [10, 16],
+        "power_attack_cost": 2,
+        "room_clear_heal": 0.2
+    },
+    "rooms": { "enemies_per_room": [1, 2] },
+    "courtship": {
+        "marriage_threshold": 60,
+        "wanted_gift_bonus": 30,
+        "tiers": [
+            { "relationship": 65, "alleles": [1, 5] },
+            { "relationship": 45, "alleles": [2, 7] },
+            { "relationship": 25, "alleles": [4, 9] }
+        ],
+        "positions": [[400, 120], [600, 200], [300, 480]],
+        "wants": ["goblin_ear", "healing_potion", "rusty_dagger", "crude_axe"]
+    }
+}

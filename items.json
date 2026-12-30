@@ -26,6 +26,10 @@
     "goblin_ear": {
         "name": "Goblin Ear", "type": "junk", "value": 5
     },
+    "kitchen_knife": {
+        "name": "The Good Kitchen Knife", "type": "weapon", "value": 15,
+        "base_damage": [5, 9], "crit_chance": 0.08, "crit_multiplier": 1.5
+    },
     "fists": {
         "name": "Fists", "type": "weapon", "value": 0,
         "base_damage": [1, 3], "crit_chance": 0.05, "crit_multiplier": 1.5

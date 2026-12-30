@@ -9,6 +9,7 @@ from gene import StatGene, genome_from_dict
 from item import Weapon
 from ui_elements import Button
 from states import STATE_MAP, create_state
+import legacy_states  # noqa: F401  (registers the family screens)
 from hero import Hero
 from game_context import GameContext
 
@@ -202,6 +203,7 @@ class Game:
             # Populate the context object
             self.context.player = player
             self.context.game_map = game_map
+            self.context.active_enemy = None
             self.context.family_tree = save_data.get("family_tree", [])
             self.context.load_npcs(save_data.get("npcs", {}))
             starting_state = save_data["last_state"]

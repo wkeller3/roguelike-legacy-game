@@ -1,5 +1,6 @@
 # combat.py
 import random
+from factories import TUNING
 
 
 def resolve_attack(attacker, defender, attack_type="normal"):
@@ -23,10 +24,11 @@ def resolve_attack(attacker, defender, attack_type="normal"):
         message_prefix = "Vicious Bite! "
 
     # 1. Calculate Hit Chance
+    rules = TUNING["combat"]
     hit_chance = (
-        90
-        + (attacker.get_stat("dexterity") * 2)
-        - (defender.get_stat("dexterity"))
+        rules["base_hit_chance"]
+        + attacker.get_stat("dexterity") * rules["hit_per_dexterity"]
+        - defender.get_stat("dexterity") * rules["dodge_per_dexterity"]
         + hit_modifier
     )
     if random.randint(1, 100) > hit_chance:
@@ -46,7 +48,7 @@ def resolve_attack(attacker, defender, attack_type="normal"):
 
     # --- Check for "Brave" trait effect ---
     if attacker.has_trait("brave") and attacker.health < (attacker.max_health * 0.3):
-        brave_bonus = attacker.genome["brave"].effects["low_health_damage_boost"]
+        brave_bonus = attacker.trait_effect("low_health_damage_boost")
         total_damage = int(total_damage * (1 + brave_bonus))
         message_prefix += "Bravely! "
 

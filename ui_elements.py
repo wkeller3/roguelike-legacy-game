@@ -164,6 +164,13 @@ class DialogueBox(UIElement):
             ):
                 self._select_choice(self.selected_choice_idx)
 
+        # Hovering selects. Event positions are already scaled to the game's
+        # resolution, unlike pygame.mouse.get_pos().
+        elif event.type == pygame.MOUSEMOTION:
+            for i, choice_rect in enumerate(self.choice_rects):
+                if choice_rect.collidepoint(event.pos):
+                    self.selected_choice_idx = i
+
         # Handle Mouse Click Input
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             for i, choice_rect in enumerate(self.choice_rects):
@@ -200,16 +207,8 @@ class DialogueBox(UIElement):
 
         # --- NEW: Mouse Hover and Keyboard Selection for choices ---
         self.choice_rects = []
-        mouse_pos = pygame.mouse.get_pos()
         choice_y_start = self.rect.y + 90
         for i, choice in enumerate(current_node["choices"]):
-            # Check for mouse hover to update selection
-            temp_rect = pygame.Rect(
-                self.rect.x + 25, choice_y_start + i * 25, self.rect.width - 50, 25
-            )
-            if temp_rect.collidepoint(mouse_pos):
-                self.selected_choice_idx = i
-
             # Determine color based on selection
             color = (
                 (200, 200, 255) if i == self.selected_choice_idx else (150, 150, 180)
@@ -307,7 +306,15 @@ class CharacterSheet(UIElement):
             screen.blit(no_traits_text, (self.rect.x + 30, y_offset + 40))
         else:
             for i, gene in enumerate(trait_genes):
-                trait_text = self.font_text.render(f"- {gene.name}", True, C.GRAY)
+                trait_text = self.font_text.render(
+                    (
+                        f"- {gene.name}"
+                        if gene.is_expressed
+                        else f"- {gene.name} (carried)"
+                    ),
+                    True,
+                    C.GRAY,
+                )
                 screen.blit(trait_text, (self.rect.x + 30, y_offset + 40 + i * 30))
 
         # Gold Display (Left Column, below Attributes)

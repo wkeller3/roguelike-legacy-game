@@ -88,5 +88,39 @@
         "drop_chance": 0.05
       }
     ]
+  },
+  "warden": {
+    "name": "Warden",
+    "boss": true,
+    "color": [
+      190,
+      90,
+      220
+    ],
+    "health_range": [
+      150,
+      150
+    ],
+    "stats": {
+      "Strength": [
+        12,
+        12
+      ],
+      "Dexterity": [
+        7,
+        7
+      ]
+    },
+    "speed_range": [
+      1.5,
+      1.5
+    ],
+    "sight_radius": 250,
+    "gold_drop_range": [
+      100,
+      100
+    ],
+    "weapon": "crude_axe",
+    "item_drops": []
   }
 }

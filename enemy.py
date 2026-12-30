@@ -5,7 +5,7 @@ import random
 import math
 import constants as C
 from entity import BaseEntity
-from factories import GENE_TEMPLATES
+from factories import GENE_TEMPLATES, TUNING
 
 
 class Enemy(BaseEntity):
@@ -51,8 +51,8 @@ class Enemy(BaseEntity):
 
         # Shared AI and Combat State
         self.state = "WANDERING"
-        self.is_charging_attack = False
-        self.next_action = "normal"
+        self.plan_combat()
+        self.is_boss = template_data.get("boss", False)
         self.wander_direction = self.get_random_direction()
         self.wander_timer = 0
         self.wander_duration = random.randint(60, 180)
@@ -61,14 +61,23 @@ class Enemy(BaseEntity):
         angle = random.uniform(0, 2 * math.pi)
         return (math.cos(angle), math.sin(angle))
 
-    def choose_next_action(self):
-        """Commits to the next combat action, so the player can see it coming."""
-        if self.is_charging_attack:
-            self.next_action = "vicious_bite"
-        elif random.random() < C.ENEMY_WIND_UP_CHANCE:
-            self.next_action = "wind_up"
-        else:
-            self.next_action = "normal"
+    def _roll_action(self, previous_action):
+        """A wind-up is always followed by the bite it promised."""
+        if previous_action == "wind_up":
+            return "vicious_bite"
+        if random.random() < TUNING["combat"]["wind_up_chance"]:
+            return "wind_up"
+        return "normal"
+
+    def plan_combat(self):
+        """Commits to the next two actions, so the player can see them coming."""
+        self.next_action = self._roll_action(None)
+        self.following_action = self._roll_action(self.next_action)
+
+    def advance_plan(self):
+        """Moves on to the next planned action."""
+        self.next_action = self.following_action
+        self.following_action = self._roll_action(self.next_action)
 
     def update_ai(self, player, screen_width, screen_height):
         # ... (This entire method is unchanged) ...

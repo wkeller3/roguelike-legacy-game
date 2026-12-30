@@ -15,13 +15,15 @@ Finished. Regression tests are in `tests/test_phase1.py`.
 **Done when:** a 20 Strength hero clearly wins more fights than a 1 Strength hero, and you can type a capital letter in your name.
 
 ## Phase 2: Test the fun (still pygame, still ugly)
-- [ ] Replace averaging with two-allele inheritance in `gene.py`
-- [ ] Child born on each safe return
-- [ ] Death screen, then an heir-choice screen showing stats, alleles and traits side by side
-- [ ] Three suitors with visible genes
-- [ ] The six traits from `design.md`, with their costs
-- [ ] Stamina and fleeing
-- [ ] One Warden and one Seal as a stand-in ending
+- [x] Replace averaging with two-allele inheritance in `gene.py`
+- [x] Child born on each safe return
+- [x] Death screen, then an heir-choice screen showing stats, alleles and traits side by side
+- [x] Three suitors with visible genes
+- [x] Five of the six traits from `design.md`, with their costs (Curse-touched waits for blood doors)
+- [x] Stamina and fleeing
+- [x] One Warden and one Seal as a stand-in ending
+
+Balance check: a simple simulated player survived the first expedition about 74% of the time and won 24% of 150 sagas. Real players will differ.
 
 **Gate:** watch 5 people play without helping them. Move on if at least 3:
 - hesitate or talk aloud at the heir screen,

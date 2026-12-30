@@ -27,12 +27,15 @@ class Consumable(Item):
         super().__init__(item_id, name, value)
         self.effect = effect
 
-    def use(self, target):
+    def use(self, target, heal_per_intelligence=0):
         """Applies the item's effect to a target."""
         if self.effect.get("heal_amount"):
-            target.health = min(
-                target.max_health, target.health + self.effect["heal_amount"]
+            if target.trait_effect("potions_useless"):
+                return False
+            amount = (
+                self.effect["heal_amount"]
+                + target.get_stat("intelligence") * heal_per_intelligence
             )
-            print(f"Used {self.name}, healed for {self.effect['heal_amount']} HP.")
+            target.health = min(target.max_health, target.health + amount)
             return True  # Indicates the item was successfully used
         return False

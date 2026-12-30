@@ -16,6 +16,12 @@ with open("vendors.json", "r") as f:
 with open("genetics.json", "r") as f:
     GENE_TEMPLATES_DATA = json.load(f)
 
+with open("tuning.json", "r") as f:
+    TUNING = json.load(f)
+
+with open("flavor.json", "r") as f:
+    FLAVOR = json.load(f)
+
 # Create a dictionary of Weapon objects, ready to be used
 ITEM_TEMPLATES = {}
 for item_id, item_data in ITEM_TEMPLATES_DATA.items():
@@ -61,6 +67,7 @@ for gene_id, gene_data in GENE_TEMPLATES_DATA.items():
             gene_type=gene_type,
             description=gene_data["description"],
             effects=gene_data["effects"],
+            dominant=gene_data["dominant"],
         )
 
 
@@ -85,5 +92,5 @@ def create_enemy(enemy_name, x, y):
 
 
 def get_available_enemy_types():
-    """Returns a list of all enemy names that can be spawned."""
-    return list(ENEMY_TEMPLATES.keys())
+    """Returns the enemy names that can appear in ordinary rooms."""
+    return [key for key, data in ENEMY_TEMPLATES.items() if not data.get("boss")]

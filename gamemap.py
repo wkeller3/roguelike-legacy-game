@@ -101,6 +101,12 @@ class GameMap:
 
             digger_x, digger_y = new_x, new_y
 
+        # The Warden waits in the room furthest from the entrance
+        warden_coords = max(self.rooms, key=lambda c: abs(c[0]) + abs(c[1]))
+        self.rooms[warden_coords] = Room(
+            self.screen_width, self.screen_height, room_type="warden"
+        )
+
         print(
             f"--- Dungeon generation complete! Created a dungeon with {self.num_rooms} rooms ---"
         )
@@ -122,6 +128,9 @@ class GameMap:
             return self.get_current_room()
 
         return None
+
+    def count_cleared_rooms(self):
+        return sum(room.is_cleared for room in self.rooms.values())
 
     def to_dict(self):
         """Converts the entire map state to a dictionary."""

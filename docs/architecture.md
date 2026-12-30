@@ -9,14 +9,16 @@
 |---|---|
 | `main.py` | Window, main loop, state stack, save/load, character creation data |
 | `states.py` | One class per screen: town, overworld, exploring, combat, game over, shop, menus |
+| `legacy_states.py`, `legacy_ui.py` | Death, heir choice and saga-end screens; person cards |
 | `ui_elements.py` | Drawn widgets: buttons, dialogue, character sheet, shop, menus |
-| `game_context.py` | Data shared between states: player, map, active enemy, family tree |
+| `game_context.py` | Data shared between states: player, map, NPCs, family tree. Also the rules for expeditions, births and succession |
 | `gene.py` | Gene classes and `breed_genomes` |
 | `combat.py` | `resolve_attack`: hit, damage, crit |
 | `entity.py`, `hero.py`, `enemy.py`, `npc.py` | Characters. `NPC` does not inherit from `BaseEntity` |
 | `gamemap.py`, `room.py`, `map_view.py` | Dungeon layout, room contents, map overlay |
 | `factories.py` | Loads JSON at import; builds items, genes, enemies |
-| `*.json` | Enemies, items, genes, NPCs, vendors |
+| `tuning.json`, `flavor.json` | Balance numbers; names, jokes and epitaphs |
+| other `*.json` | Enemies, items, genes, NPCs, vendors |
 
 - `flip_state` clears the stack and builds a new state. `push_state` and `pop_state` are for overlays.
 - Anything that must outlive a screen belongs in `GameContext`. States are rebuilt on every flip.
