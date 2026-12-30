@@ -2,8 +2,8 @@
 import pygame
 import constants as C
 import random
-from factories import GENE_TEMPLATES
-from gene import StatGene, TraitGene
+from factories import GENE_TEMPLATES, ITEM_TEMPLATES
+from gene import StatGene, TraitGene, genome_from_dict, genome_to_dict
 
 
 class NPC(pygame.sprite.Sprite):
@@ -120,14 +120,19 @@ class NPC(pygame.sprite.Sprite):
         return False
 
     def to_dict(self):
-        """Serialize minimal NPC state for saves (relationship + spouse)"""
+        """Serialize the NPC state that must survive a save."""
         return {
             "name": self.name,
             "relationship": self.relationship,
             "spouse": self.spouse,
+            "genome": genome_to_dict(self.genome),
+            "inventory": [item.item_id for item in self.inventory],
         }
 
     def load_state(self, data):
         """Restore NPC runtime fields from saved state dict."""
         self.relationship = data.get("relationship", self.relationship)
         self.spouse = data.get("spouse", self.spouse)
+        if "genome" in data:
+            self.genome = genome_from_dict(data["genome"], GENE_TEMPLATES)
+        self.inventory = [ITEM_TEMPLATES[i_id] for i_id in data.get("inventory", [])]

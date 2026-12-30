@@ -8,12 +8,10 @@ from factories import GENE_TEMPLATES, ITEM_TEMPLATES, VENDOR_INVENTORIES
 from gene import StatGene
 from hero import Hero
 from item import Consumable, Weapon
-from npc import NPC
 from gamemap import GameMap
 from combat import resolve_attack
 from map_view import draw_map
 from room import Room
-import json
 from ui_elements import (
     Button,
     MainMenu,
@@ -42,13 +40,6 @@ class BaseState:
         """Handle a single user event. Called for each event in the event queue."""
         if event.type == pygame.QUIT:
             self.quit = True
-        if event.type == pygame.KEYDOWN:
-            if event.key == pygame.K_BACKSPACE:
-                self.player.gold += 1000  # Debug: add gold on backspace
-            elif event.key == pygame.K_RSHIFT or event.key == pygame.K_LSHIFT:
-                self.player.health = self.player.max_health  # Debug: heal on shift
-            elif event.key == pygame.K_RETURN:
-                self.player.health = 1  # Debug: set to 1 HP on enter
 
     def update(self, dt):
         pass
@@ -99,7 +90,7 @@ class CharCreationState(BaseState):
             ]
 
             # Populate the shared game context
-            self.context.player = player
+            self.context.start_new_family(player)
 
             self.done = True
             self.next_state = "TOWN"
@@ -123,12 +114,17 @@ class CharCreationState(BaseState):
                 if event.key == pygame.K_BACKSPACE:
                     self.data["name"] = self.data["name"][:-1]
                 elif len(self.data["name"]) < C.CHAR_CREATION_MAX_NAME_LENGTH:
-                    self.data["name"] += event.unicode
+                    self.data["name"] += self._typed_text(event)
             elif self.data["family_name_active"]:
                 if event.key == pygame.K_BACKSPACE:
                     self.data["family_name"] = self.data["family_name"][:-1]
                 elif len(self.data["family_name"]) < C.CHAR_CREATION_MAX_NAME_LENGTH:
-                    self.data["family_name"] += event.unicode
+                    self.data["family_name"] += self._typed_text(event)
+
+    @staticmethod
+    def _typed_text(event):
+        """Returns the typed character, ignoring keys like Enter and Tab."""
+        return event.unicode if event.unicode.isprintable() else ""
 
     def update(self, dt):
         # Update the 'done' button's disabled state based on completion criteria
@@ -259,8 +255,8 @@ class TownState(GameplayState):
         self.town_room = Room(C.INTERNAL_WIDTH, C.INTERNAL_HEIGHT, room_type="town")
         self.town_room.add_player(self.player)
 
-        # --- Load NPCs from the data file ---
-        self._load_npcs()
+        for npc in self.context.get_npcs("Town"):
+            self.town_room.add_npc(npc)
         # Player repositioning logic
         entry_point = getattr(self.context, "entry_direction", "CENTER")
         if entry_point == "NORTH":
@@ -281,16 +277,6 @@ class TownState(GameplayState):
         self.ui_elements = [self.interaction_hint, self.dialogue_box]
         self.nearby_npc = None
         self.message_timer = 0
-
-    def _load_npcs(self):
-        """Loads NPC data from the JSON file and populates the town."""
-        with open("npcs.json", "r") as f:
-            all_npc_data = json.load(f)
-
-        # Get the list of NPCs specifically for the "Town" location
-        town_npcs = all_npc_data.get("Town", [])
-        for npc_data in town_npcs:
-            self.town_room.add_npc(NPC(template_data=npc_data))
 
     def _set_message(self, text, duration=2.0):
         """Helper to show temporary messages"""
@@ -317,6 +303,10 @@ class TownState(GameplayState):
 
     def _handle_proposal(self):
         """Handle proposing marriage to the nearby NPC"""
+        if self.player.spouse:
+            self._set_message("You are already married.", 2.0)
+            return
+
         if not self.nearby_npc.can_receive_proposal():
             self._set_message(f"{self.nearby_npc.name} is not ready for marriage.", 2.0)
             return
@@ -636,6 +626,7 @@ class CombatState(GameplayState):
         self.current_room = self.game_map.get_current_room()
         self.active_enemy = self.context.active_enemy
         self.combat_log = [f"You encounter a {self.active_enemy.name}!"]
+        self.active_enemy.choose_next_action()
         self.current_turn = "PLAYER"
         self.phase = "ACTIVE"
         # For now we'll just set experience to gain equal to enemy health
@@ -720,39 +711,34 @@ class CombatState(GameplayState):
             return
         if self.current_turn == "ENEMY":
             pygame.time.wait(C.COMBAT_ENEMY_TURN_DELAY)
-            if self.active_enemy.is_charging_attack:
-                attack_result = resolve_attack(
-                    self.active_enemy, self.player, "vicious_bite"
+            action = self.active_enemy.next_action
+            if action == "wind_up":
+                self.active_enemy.is_charging_attack = True
+                self.combat_log.append(
+                    f"The {self.active_enemy.name} growls, preparing a vicious bite!"
                 )
-                self.active_enemy.is_charging_attack = False
             else:
-                if random.randint(1, 100) <= 90:
-                    attack_result = resolve_attack(
-                        self.active_enemy, self.player, "normal"
-                    )
-                else:
-                    self.active_enemy.is_charging_attack = True
-                    attack_result = {
-                        "damage": 0,
-                        "message": f"The {self.active_enemy.name} growls, preparing a vicious bite!",
-                    }
-            damage_taken = attack_result["damage"]
-            if self.player.is_defending:
-                base_reduction = 0.5  # 50%
-                # --- Check for "Cautious" trait ---
-                if self.player.has_trait("cautious"):
-                    cautious_bonus = self.player.genome["cautious"].effects[
-                        "defend_damage_reduction"
-                    ]
-                    base_reduction += cautious_bonus
+                self.active_enemy.is_charging_attack = False
+                self._resolve_enemy_attack(action)
+            self.player.is_defending = False
+            self.active_enemy.choose_next_action()
+            self.current_turn = "PLAYER"
 
-                damage_taken = int(damage_taken * (1 - base_reduction))
-                attack_result["message"] += f" (Blocked {int(base_reduction * 100)}%!)"
-                self.player.is_defending = False
-            self.combat_log.append(attack_result["message"])
-            self.player.health = max(0, self.player.health - damage_taken)
-            if not self.active_enemy.is_charging_attack:
-                self.current_turn = "PLAYER"
+    def _resolve_enemy_attack(self, attack_type):
+        """Applies an enemy attack to the player, including any defense."""
+        attack_result = resolve_attack(self.active_enemy, self.player, attack_type)
+        damage_taken = attack_result["damage"]
+        if self.player.is_defending and damage_taken > 0:
+            base_reduction = 0.5  # 50%
+            # --- Check for "Cautious" trait ---
+            if self.player.has_trait("cautious"):
+                base_reduction += self.player.genome["cautious"].effects[
+                    "defend_damage_reduction"
+                ]
+            damage_taken = int(damage_taken * (1 - base_reduction))
+            attack_result["message"] += f" (Blocked {int(base_reduction * 100)}%!)"
+        self.combat_log.append(attack_result["message"])
+        self.player.health = max(0, self.player.health - damage_taken)
 
     def draw(self, screen):
         # Draw the exploring view first as a background
@@ -776,6 +762,17 @@ class CombatState(GameplayState):
                 C.RED,
             )
             screen.blit(enemy_health_text, (C.INTERNAL_WIDTH - 250, 20))
+            intent_labels = {
+                "normal": "Attack",
+                "wind_up": "Winding up",
+                "vicious_bite": "VICIOUS BITE",
+            }
+            action = self.active_enemy.next_action
+            intent_color = C.WHITE if action == "normal" else C.YELLOW
+            intent_text = self.font_text.render(
+                f"Next: {intent_labels[action]}", True, intent_color
+            )
+            screen.blit(intent_text, (C.INTERNAL_WIDTH - 250, 50))
 
         # Combat Log (Bottom-Left)
         log_start_x = 20
@@ -817,15 +814,14 @@ class GameOverState(GameplayState):
         self.font_text = pygame.font.Font(None, C.FONT_SIZE_TEXT)
         # Check if player was married
         if self.player.spouse:
-            # Create a temporary town state to access NPCs
-            town_state = TownState(game)
-            spouse_npc = None
-
-            # Find the spouse NPC from town NPCs
-            for npc in town_state.town_room.npcs:
-                if npc.name == self.player.spouse["name"]:
-                    spouse_npc = npc
-                    break
+            spouse_npc = next(
+                (
+                    npc
+                    for npc in self.context.get_npcs("Town")
+                    if npc.name == self.player.spouse["name"]
+                ),
+                None,
+            )
 
             if spouse_npc:
                 # Create child hero

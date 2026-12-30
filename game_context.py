@@ -1,5 +1,7 @@
 # game_context.py
+import json
 from hero import Hero
+from npc import NPC
 from gamemap import GameMap
 
 
@@ -26,6 +28,35 @@ class GameContext:
         self.family_tree = (
             []
         )  # each entry: {"first_name","family_name","generation","summary"}
+
+        # NPCs by location. Kept here because states are rebuilt on every
+        # transition, which would otherwise re-roll everyone's genes.
+        self.npcs = {}
+
+    def get_npcs(self, location):
+        """Returns the NPCs for a location, creating them on first use."""
+        if location not in self.npcs:
+            with open("npcs.json", "r") as f:
+                templates = json.load(f).get(location, [])
+            self.npcs[location] = [NPC(template_data=t) for t in templates]
+        return self.npcs[location]
+
+    def npcs_to_dict(self):
+        return {loc: [n.to_dict() for n in npcs] for loc, npcs in self.npcs.items()}
+
+    def load_npcs(self, data):
+        """Restores NPCs from saved data. Unknown names are ignored."""
+        self.npcs = {}
+        for location, saved_npcs in data.items():
+            saved_by_name = {saved["name"]: saved for saved in saved_npcs}
+            for npc in self.get_npcs(location):
+                if npc.name in saved_by_name:
+                    npc.load_state(saved_by_name[npc.name])
+
+    def start_new_family(self, player):
+        """Clears everything left over from a previous family."""
+        self.__init__()
+        self.player = player
 
     def register_ancestor(self, hero_obj: Hero, generation=None):
         """Add a snapshot of a hero to the family tree."""
@@ -54,6 +85,10 @@ class GameContext:
 
         # set the new player
         self.player = child_hero
+
+        # A new generation meets new townsfolk. Without this, the only suitor
+        # stays married to the late parent and the line could never continue.
+        self.npcs = {}
 
         # Optional: place the child in town/home
         if self.game_map:

@@ -34,6 +34,7 @@ PLAYER_STARTING_HEALTH = 100
 # --- GAMEPLAY ---
 NPC_INTERACTION_RADIUS = 60
 COMBAT_ENEMY_TURN_DELAY = 500  # milliseconds
+ENEMY_WIND_UP_CHANCE = 0.10  # chance an enemy prepares a vicious bite
 
 # --- UI LAYOUT ---
 # Character Creation
@@ -60,8 +61,8 @@ MAP_ROOM_SIZE = 20
 MAP_ROOM_MARGIN = 10
 
 # --- Dungeon Generation ---
-MIN_ROOMS = 5
-MAX_ROOMS = 30
+MIN_ROOMS = 6
+MAX_ROOMS = 8
 
 # --- ENTITY SIZES ---
 SPRITE_SIZE = (64, 64)

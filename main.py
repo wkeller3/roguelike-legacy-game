@@ -5,7 +5,7 @@ import json
 import constants as C
 from factories import GENE_TEMPLATES
 from gamemap import GameMap
-from gene import StatGene
+from gene import StatGene, genome_from_dict
 from item import Weapon
 from ui_elements import Button
 from states import STATE_MAP, create_state
@@ -14,6 +14,8 @@ from game_context import GameContext
 
 # --- Developer flag to bypass character creation for quick testing ---
 DEV_SKIP_CHAR_CREATION = False
+
+SAVE_FILE = "savegame.json"
 
 
 class Game:
@@ -69,9 +71,14 @@ class Game:
                 pos_x=100,
                 pos_y=C.INTERNAL_HEIGHT / 2,
             )
-            player.stats = {"Strength": 5, "Dexterity": 5, "Intelligence": 5, "Luck": 5}
+            player.genome = genome_from_dict(
+                {"strength": 5, "dexterity": 5, "intelligence": 5, "luck": 5},
+                GENE_TEMPLATES,
+            )
             player.equipped_weapon = Weapon(
+                item_id="broadsword",
                 name="Developer Sword",
+                value=0,
                 base_damage=(10, 15),
                 crit_chance=0.1,
                 crit_multiplier=2.0,
@@ -173,7 +180,7 @@ class Game:
     def load_game_data(self):
         """Reads the save file and reconstructs the game state using object methods."""
         try:
-            with open("savegame.json", "r") as f:
+            with open(SAVE_FILE, "r") as f:
                 save_data = json.load(f)
 
             # Reconstruct Player and GameMap
@@ -195,12 +202,14 @@ class Game:
             # Populate the context object
             self.context.player = player
             self.context.game_map = game_map
+            self.context.family_tree = save_data.get("family_tree", [])
+            self.context.load_npcs(save_data.get("npcs", {}))
             starting_state = save_data["last_state"]
 
             return starting_state
         except (FileNotFoundError, json.JSONDecodeError, KeyError) as e:
             print(f"Could not load save game: {e}")
-            return None, None
+            return None
 
     def load_and_start_from_save(self):
         """Loads data and flips to the appropriate game state."""
@@ -239,9 +248,11 @@ class Game:
             "player_data": player.to_dict(current_room_coords=current_room_coords),
             "map_data": game_map.to_dict() if game_map else None,
             "last_state": state_key_to_save,
+            "family_tree": self.context.family_tree,
+            "npcs": self.context.npcs_to_dict(),
         }
 
-        with open("savegame.json", "w") as f:
+        with open(SAVE_FILE, "w") as f:
             json.dump(save_data, f, indent=4)
         print("Game saved successfully!")
 

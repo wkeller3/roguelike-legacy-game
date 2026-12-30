@@ -39,6 +39,33 @@ class CosmeticGene(Gene):
         self.value = value
 
 
+def genome_to_dict(genome):
+    """Converts a genome to plain data for saving."""
+    data = {}
+    for gene_id, gene in genome.items():
+        if isinstance(gene, TraitGene):
+            data[gene_id] = {"trait": True}
+        else:
+            data[gene_id] = getattr(gene, "value", None)
+    return data
+
+
+def genome_from_dict(data, gene_templates):
+    """Rebuilds a genome from saved data."""
+    genome = {}
+    for gene_id, val in data.items():
+        tmpl = gene_templates.get(gene_id)
+        if isinstance(tmpl, StatGene):
+            genome[gene_id] = StatGene(
+                gene_id, tmpl.name, "stat", int(val), tmpl.min_value, tmpl.max_value
+            )
+        elif isinstance(tmpl, TraitGene) and isinstance(val, dict):
+            genome[gene_id] = TraitGene(
+                gene_id, tmpl.name, "trait", tmpl.description, deepcopy(tmpl.effects)
+            )
+    return genome
+
+
 def clamp(v, lo, hi):
     return max(lo, min(hi, v))
 

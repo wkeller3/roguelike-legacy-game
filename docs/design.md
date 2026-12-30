@@ -1,0 +1,118 @@
+# Design
+
+Everything here is a proposal until its status says otherwise. Status: `idea` -> `prototyped` -> `done`.
+
+**One-liner:** a turn-based roguelike where your family has seven generations to break its curse, and every death is a choice about who carries on.
+
+**Tone:** darkly funny. The family's doom is treated as a mild inconvenience. Jokes live in epitaphs, trait text, dialogue and the chronicle, and never hide information the player needs.
+
+## Pillars (3 max)
+1. **Every death is a decision.** You pick an heir from children you know, and no child is simply the best one.
+2. **Blood changes how you play.** A trait changes which actions make sense, not just a percentage.
+3. **The curse ends.** A saga has a clock, a final boss, and an ending, win or lose.
+
+A feature that serves none of these is out of scope.
+
+## What makes this one different
+- *Rogue Legacy* already does "die, pick one of three random heirs". Heirs there are dealt to you. Here you **made** them: you chose the spouse and you earned each child.
+- *Mewgenics* already does deep breeding across a large roster. Here there is **one line**, one hero at a time, with a fixed end.
+- The hook to protect: your own dead ancestors are the final boss.
+
+## Core loop
+- **Every 30 seconds:** read the enemy's intent, then choose an action your blood makes better or worse.
+- **Every 5 minutes (one expedition):** go deeper for a Seal, or turn back alive. Coming home alive is what gives you children.
+- **Every generation:** court, marry, raise children, die or retire, pick the heir.
+- **Every saga (up to 7 generations):** break the Seals, then face the Curse.
+
+## Mechanics
+
+### Expeditions and children
+- Rules:
+  - Marry in town. From then on, **each time you return alive, a child is born**, up to 4.
+  - To count as an expedition, you must clear at least 3 rooms. This stops door-hopping for children.
+  - A hero gets at most 4 expeditions, then must retire.
+  - Death: choose an heir from the living children. No children means the saga ends.
+  - Retiring: same choice, but the heir also gets the hero's gold and chosen heirloom. On death, the heir gets half the gold and no heirloom.
+- Why: this ties combat to genetics. Turning back buys a wider choice of heir; pushing on buys progress.
+- Tuning values: child cap, expedition cap, minimum rooms, gold kept on death.
+- Status: idea
+
+### Inheritance
+- Rules:
+  - Each stat is **two alleles, 1-10 each**. The stat is their sum (2-20).
+  - A child takes one random allele from each parent. 8% of inherited alleles mutate by 1 or 2.
+  - Traits also have two slots. A **dominant** trait shows with one copy; a **recessive** trait needs two, so it can skip a generation.
+  - The heir and spouse screens show alleles, so a player can plan. Carried recessives appear as "carrier" once any relative has shown the trait.
+- Why alleles: the prototype averages the parents, so siblings come out nearly the same (see `gotchas.md`). In a simulation of the rule above with 3 children, all-identical siblings almost never happened (0.015%), and in 83% of families no child was best or tied in every stat.
+- Growth: always picking the highest total among 3 spouses and 3 children took the average stat from 6 to about 10.8 over 7 generations, flattening after generation 4. Breaking Seals should therefore unlock better suitors.
+- Tuning values: allele ranges, mutation rate and size, suitor ranges per Seal.
+- Status: idea (averaging version is prototyped and should be replaced)
+
+### Traits
+- Rules: every trait has an upside and a cost, and changes a decision. An heir shows at most 3.
+- First set, enough to test the idea:
+
+| Trait | Type | Upside | Cost |
+|---|---|---|---|
+| Brave | dominant | +50% damage below 30% health | Cannot flee |
+| Cautious | dominant | Defend blocks 80% instead of 50% | Power Attack costs 1 more stamina |
+| Avaricious | dominant | Double gold | Cannot leave a room with unopened loot |
+| Bloodthirsty | recessive | Heal 20% of damage dealt | Potions do nothing |
+| Second Sight | recessive | See enemy intent two turns ahead | -25% max health |
+| Curse-touched | recessive | Opens blood doors | Enemies hit you for +15% |
+
+- Status: Brave, Cautious and Avaricious are prototyped as plain bonuses; the versions above are ideas
+
+### Combat
+- Rules:
+  - Turn-based. **Enemy intent is always shown**, and the player always gets a turn between a wind-up and the blow.
+  - 3 stamina, refills 1 per turn. Attack costs 0. Power Attack costs 2. Defend costs 0, blocks 50%, and restores 1 extra.
+  - Flee: always works, but the enemy gets a free hit and the room stays uncleared.
+- What each stat does, one job each:
+  - Strength: damage and max health
+  - Dexterity: hit and dodge chance
+  - Intelligence: potion strength and maximum stamina (+1 at 10, +1 at 16)
+  - Luck: crit chance and loot rarity
+- Status: prototyped (intent is shown; no stamina, fleeing, or use for Intelligence yet)
+
+### Courtship
+- Rules:
+  - 3 suitors per generation, each with visible stats, one known trait, and one thing they want (a gift, a Seal broken, a room type cleared).
+  - Suitors are generated once per generation and saved. Their genes never re-roll.
+- Status: prototyped as gift + propose with one candidate, whose genes last for the generation. Every generation's candidate is still called Emma
+
+### The dungeon
+- Rules:
+  - 5 depths of 6-8 rooms, new layout every expedition. Each depth ends with a **Warden** guarding a Seal.
+  - Broken Seals belong to the family. Later generations can start at any depth already opened.
+  - Each depth has one camp (heal, or keep the food for an heirloom upgrade) and one optional **blood door**, which only a certain trait can open.
+- Status: prototyped as a random 6-8 room layout with no goal
+
+### The curse and the ending
+- Rules:
+  - The saga lasts 7 generations. Each new generation adds one **curse mark**, a lasting rule change such as "camps heal half".
+  - Breaking the 5th Seal opens the final fight, which can be fought by that hero or a better-prepared heir.
+  - **The Curse wears your dead.** The boss has one phase for each of up to 3 ancestors, using their traits and weapon. The strong ancestor who carried you now stands in your way.
+  - **Win:** the line is free. Show the family chronicle: the tree, how each ancestor died, who broke which Seal.
+  - **Lose:** the last heir falls, or generation 7 ends. Same chronicle, darker epilogue.
+  - After a win, start a new family with a heavier curse (one more starting mark each time).
+- Tuning values: number of generations, Seals, marks.
+- Status: idea
+
+### Heirlooms
+- Rules: one item per family. It gains a small property from each hero who carried it, named after them ("Bob's Edge: +1 crit").
+- Status: idea (prototype has a 25% chance to inherit the parent's weapon)
+
+## Out of Scope (for now)
+- Walkable overworld: replace it with a menu or door from town
+- Quests, forging, player housing, vendors beyond one shop
+- Hero classes: traits already do this job
+- Experience and levels: they compete with genetics as the way to grow
+- DLC, cosmetics, seasonal events, multiplayer
+
+## Open decisions (William to settle)
+- Game name. The main menu currently says "Legacy of the Cursed".
+
+## Settled
+- Death with no children ends the saga. No cousins, no second chances.
+- The tone is darkly funny.

@@ -135,7 +135,7 @@ class DialogueBox(UIElement):
             return
 
         target_node = current_node["choices"][choice_index]["target"]
-        if target_node == "end":
+        if target_node is None or target_node == "end":
             self.is_active = False  # End conversation
         else:
             self.current_node_key = target_node  # Go to next node

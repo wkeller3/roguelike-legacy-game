@@ -25,8 +25,8 @@ def resolve_attack(attacker, defender, attack_type="normal"):
     # 1. Calculate Hit Chance
     hit_chance = (
         90
-        + (attacker.get_stat("Dexterity") * 2)
-        - (defender.get_stat("Dexterity"))
+        + (attacker.get_stat("dexterity") * 2)
+        - (defender.get_stat("dexterity"))
         + hit_modifier
     )
     if random.randint(1, 100) > hit_chance:
@@ -41,7 +41,7 @@ def resolve_attack(attacker, defender, attack_type="normal"):
     base_damage = random.randint(min_dmg, max_dmg)
 
     # 3. Add Strength Bonus
-    strength_bonus = attacker.get_stat("Strength") // 2
+    strength_bonus = attacker.get_stat("strength") // 2
     total_damage = base_damage + strength_bonus
 
     # --- Check for "Brave" trait effect ---

@@ -5,7 +5,7 @@ import pygame
 import constants as C
 from entity import BaseEntity
 from factories import ITEM_TEMPLATES, GENE_TEMPLATES
-from gene import StatGene, TraitGene
+from gene import genome_from_dict, genome_to_dict
 import copy
 import random
 
@@ -104,22 +104,15 @@ class Hero(BaseEntity):
             ),
             None,
         )
-        genome_ser = {}
-        for gid, gene in self.genome.items():
-            if isinstance(gene, StatGene):
-                genome_ser[gid] = gene.value
-            elif isinstance(gene, TraitGene):
-                genome_ser[gid] = {"trait": True}
-            else:
-                genome_ser[gid] = getattr(gene, "value", None)
         return {
             "first_name": self.first_name,
             "family_name": self.family_name,
             "health": self.health,
+            "max_health": self.max_health,
             "gold": self.gold,
             "experience": self.experience,
             "inventory": [item.item_id for item in self.inventory],
-            "genome": genome_ser,
+            "genome": genome_to_dict(self.genome),
             "equipped_weapon_id": weapon_id,
             "position": {
                 "pos_in_room": self.rect.center,
@@ -138,6 +131,10 @@ class Hero(BaseEntity):
             pos_y=data["position"]["pos_in_room"][1],
         )
         player.health = data["health"]
+        # Saves from before max_health was stored fall back to a sensible value
+        player.max_health = data.get(
+            "max_health", max(C.PLAYER_STARTING_HEALTH, player.health)
+        )
         player.gold = data["gold"]
         player.experience = data["experience"]
         # --- Recreate the inventory from saved IDs ---
@@ -145,18 +142,7 @@ class Hero(BaseEntity):
         if "inventory" in data:
             for item_id in data["inventory"]:
                 player.inventory.append(ITEM_TEMPLATES[item_id])
-        player.genome = {}
-        if "genome" in data:
-            for gid, val in data.get("genome", {}).items():
-                tmpl = GENE_TEMPLATES.get(gid)
-                if tmpl and isinstance(tmpl, StatGene):
-                    player.genome[gid] = StatGene(
-                        gid, tmpl.name, "stat", int(val), tmpl.min_value, tmpl.max_value
-                    )
-                elif tmpl and isinstance(tmpl, TraitGene) and isinstance(val, dict):
-                    player.genome[gid] = TraitGene(
-                        gid, tmpl.name, "trait", tmpl.description, tmpl.effects
-                    )
+        player.genome = genome_from_dict(data.get("genome", {}), GENE_TEMPLATES)
         if data["equipped_weapon_id"]:
             player.equipped_weapon = ITEM_TEMPLATES[data["equipped_weapon_id"]]
         player.spouse = data.get("spouse", None)
